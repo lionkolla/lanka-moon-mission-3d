@@ -726,15 +726,33 @@ const L={};
   L.towerFlag=makeCloth(2.4,1.2);L.towerFlag.position.set(0,23.1,0);tw.add(L.towerFlag);
   L.arm=new THREE.Group();L.arm.position.set(1.4,13,0);L.arm.add(box(2.2,.5,.9,M.steel,1.1,0,0));tw.add(L.arm);
   const palmTrunk=std(0x7a5a3a,.9),palmLeaf=std(0x2f7d32,.8,0,{side:THREE.DoubleSide});
-  rs=21;
+  rs=21;const PALMS=[];
   for(let i=0;i<46;i++){
     const a=rr()*6.283,d=24+rr()*130,x=Math.cos(a)*d,z=Math.sin(a)*d;if(x>66)continue;
     const p=new THREE.Group(),h=6+rr()*4;p.position.set(x,0,z);p.rotation.y=rr()*6.28;
     const tr=cyl(.22,.35,h,palmTrunk,h/2,8);tr.rotation.z=.12;p.add(tr);
     const top=new THREE.Group();top.position.set(-h*.12,h,0);p.add(top);
     for(let k=0;k<7;k++){const pv=new THREE.Group();pv.rotation.y=k/7*6.283;pv.rotation.x=.5;const lf=box(.7,.05,3.4,palmLeaf,0,0,1.7);pv.add(lf);top.add(pv);}
-    r.add(p);
+    r.add(p);PALMS.push({p,h});
   }
+  {const TUI='0c6f4718810078df98c5f1a6242de4c2';
+   fetch('/_blob/'+TUI).then(r=>r.arrayBuffer()).then(buf=>{
+     const jl=new DataView(buf).getUint32(12,true),j=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,jl))),bo=20+jl+8;
+     const view=i=>{const v=j.bufferViews[i];return new Uint8Array(buf,bo+(v.byteOffset||0),v.byteLength);};
+     const acc=i=>{const a=j.accessors[i],b=view(a.bufferView),n=a.count*({SCALAR:1,VEC2:2,VEC3:3,VEC4:4})[a.type];return a.componentType===5125?new Uint32Array(b.buffer,b.byteOffset,n):a.componentType===5123?new Uint16Array(b.buffer,b.byteOffset,n):new Float32Array(b.buffer,b.byteOffset,n);};
+     const pr=j.meshes[0].primitives[0],A=pr.attributes,mt=j.materials[pr.material||0]||{},pbr=mt.pbrMetallicRoughness||{};
+     const g=new THREE.BufferGeometry();
+     g.setAttribute('position',new THREE.BufferAttribute(acc(A.POSITION),3));
+     if(A.NORMAL!==undefined)g.setAttribute('normal',new THREE.BufferAttribute(acc(A.NORMAL),3));
+     if(A.TEXCOORD_0!==undefined)g.setAttribute('uv',new THREE.BufferAttribute(acc(A.TEXCOORD_0),2));
+     if(pr.indices!==undefined)g.setIndex(new THREE.BufferAttribute(acc(pr.indices),1));
+     if(A.NORMAL===undefined)g.computeVertexNormals();
+     const pm=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.85,metalness:0,side:THREE.DoubleSide});
+     const texFrom=(ti,srgb,apply)=>{const tx=j.textures[ti];if(!tx)return;const im=new Image();im.onload=()=>{const t=new THREE.Texture(im);t.flipY=false;if(srgb)t.encoding=THREE.sRGBEncoding;t.anisotropy=4;t.needsUpdate=true;apply(t);pm.needsUpdate=true;};im.src=URL.createObjectURL(new Blob([view(j.images[tx.source].bufferView)],{type:'image/jpeg'}));};
+     if(pbr.baseColorTexture)texFrom(pbr.baseColorTexture.index,true,t=>{pm.map=t;});
+     if(mt.normalTexture)texFrom(mt.normalTexture.index,false,t=>{pm.normalMap=t;});
+     for(const q of PALMS){q.p.children.slice().forEach(c=>q.p.remove(c));const m=new THREE.Mesh(g,pm);m.scale.setScalar(q.h);m.castShadow=true;q.p.add(m);}
+   }).catch(()=>{});}
   const roof=M.maroon;
   [[-75,-70,22,24,16],[-45,55,26,8,14],[-110,25,12,10,12]].forEach(([x,z,w,h,d])=>{r.add(box(w,h,d,M.white,x,h/2,z),box(w+1,.8,d+1,roof,x,h+.4,z));});
   L.clouds=[];
