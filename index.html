@@ -940,14 +940,14 @@ const Launch={
     const RK=L.rocket;RK.g.add(RK.booster);RK.booster.position.set(0,0,0);RK.booster.rotation.set(0,0,0);RK.booster.visible=true;
     RK.g.position.set(0,9.05,0);RK.g.rotation.set(0,0,0);setFlame(RK.fB,0);setFlame(RK.fU,0);
     L.arm.rotation.y=0;L.smoke.clear();sparks.clear();
-    Object.assign(this,{t:0,alt:0,vel:0,lift:false,lt:0,done:false,cnt:-1,sep:false,st:0,bv:new V(),bs:new V()});
+    Object.assign(this,{t:0,alt:0,vel:0,lift:false,lt:0,done:false,cnt:-1,ready:false,sep:false,st:0,bv:new V(),bs:new V()});
     G.running=true;hideUI();rumble(0);hiss(0);Music.lvl=0;Music.set('launch');
     setCap('Hambantota Space Centre · Lanka-1 is on the pad','හම්බන්තොට අභ්‍යවකාශ මධ්‍යස්ථානය · ලංකා-1 සූදානම්',2.4);
   },
   finish(){if(this.done)return;this.done=true;rumble(0);fadeTo(Flight);},
   update(dt){
     this.t+=dt;const t=this.t,RK=L.rocket,rp=RK.g.position;
-    if(consumeAct()&&t>1.5)this.finish();
+    const pr=consumeAct();if(pr&&this.lift&&t>1.5)this.finish();
     waveCloth(L.towerFlag,clock,.15);
     L.light.visible=((clock*2)|0)%2===0;
     L.smoke.update(dt);sparks.update(dt);
@@ -957,7 +957,8 @@ const Launch={
       Music.lvl=clamp((t-2)/5,0,1);
       if(t>4.6)L.arm.rotation.y=-smooth(4.6,6,t)*1.3;
       if(t>2.5&&Math.random()<.35)L.smoke.emit(rnd(-1,1),rnd(3,8),1.2,rnd(1,3),rnd(-.2,.6),rnd(-1,1),{life:2.2,s0:1,s1:4,op:.5,c:0xffffff,dr:.6});
-      if(t>=7){this.lift=true;S.liftoff();Music.ph='burn';Music.now(liftHit);rumble(.6);shake=1;showCount(0);setCap('Liftoff!','ගුවන්ගත විය!',2.2);}
+      if(t>=7&&!this.ready){this.ready=true;showCount(0);setCap('Press Space (or tap) to launch','ආරම්භ කිරීමට Space ඔබන්න (හෝ තට්ටු කරන්න)',999);}
+      if(this.ready&&pr){this.lift=true;S.liftoff();Music.ph='burn';Music.now(liftHit);rumble(.6);shake=1;setCap('Liftoff!','ගුවන්ගත විය!',2.2);}
       const a=.7+t*.07,r=58-t*3;cam.position.set(Math.sin(a)*r,6+t*.9,Math.cos(a)*r);cam.lookAt(0,10,0);
     }else{
       this.lt+=dt;
