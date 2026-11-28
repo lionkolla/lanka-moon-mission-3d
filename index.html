@@ -791,9 +791,9 @@ const TARGET=new V(0,0,-28);TARGET.y=moonH(0,-28);
 const MN={};
 {
   const r=roots.moon;
-  const tg=new THREE.PlaneGeometry(640,640,340,340);tg.rotateX(-Math.PI/2);
+  const tg=new THREE.PlaneGeometry(640,640,170,170);tg.rotateX(-Math.PI/2);
   const p=tg.attributes.position,col=[];
-  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),h=moonH(x,z);p.setY(i,h);let c=.34+vnoise(x*.2,z*.2)*.1+fbm(x*.03,z*.03)*.1+(h<-1.5?-.05:0)+clamp((fbm(x*.011+21,z*.011+4)-.5)*.35,-.07,.07);for(const cr of CR){const dd=Math.hypot(x-cr[0],z-cr[1])/cr[2];if(dd>1.05&&dd<1.6)c+=.06*(1-(dd-1.05)/.55);}col.push(c,c*.98,c*.95);}
+  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),h=moonH(x,z);p.setY(i,h);const c=.34+vnoise(x*.2,z*.2)*.1+fbm(x*.03,z*.03)*.1+(h<-1.5?-.05:0);col.push(c,c*.98,c*.95);}
   tg.setAttribute('color',new THREE.Float32BufferAttribute(col,3));tg.computeVertexNormals();
   const regTex=(()=>{const N=512,c=document.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d'),img=g.createImageData(N,N),d=img.data,b=new Float32Array(N*N);
     for(let y=0;y<N;y++)for(let x=0;x<N;x++)b[y*N+x]=fbm(x/16+40,y/16+40)*.5+fbm(x/5+9,y/5+9)*.35+vnoise(x*.8,y*.8)*.3;
@@ -1080,7 +1080,7 @@ const Flight={
 /* =====================  LANDING  ===================== */
 const EARTH_OFF=new V(-170,120,-480);
 function moonEnv(){
-  showRoot('moon');space();scn.fog=new THREE.Fog(0x2a241d,170,310);
+  showRoot('moon');space();scn.fog=new THREE.Fog(0x000000,170,310);
   sun.castShadow=true;sun.intensity=2.6;sun.color.set(0xffffff);hemi.intensity=.16;hemi.color.set(0x9fb0d0);hemi.groundColor.set(0x333333);
   earthG.visible=true;earthG.scale.setScalar(30);moonBall.visible=false;sunSprite.visible=false;CUT.hide();
 }
