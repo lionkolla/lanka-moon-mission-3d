@@ -712,11 +712,48 @@ const menuRocket=makeRocket(false);menuRocket.g.position.set(7,1.5,0);menuRocket
 const L={};
 {
   const r=roots.launch;
-  const ground=mesh(new THREE.PlaneGeometry(2400,2400),std(0x557d3c,1));ground.rotation.x=-Math.PI/2;r.add(ground);
+  const gTex=canvasTex(256,256,(g,w,h)=>{const img=g.createImageData(w,h),d=img.data;for(let y=0;y<h;y++)for(let x=0;x<w;x++){const n=vnoise(x*.09,y*.09)*.6+vnoise(x*.31+7,y*.31+3)*.4,i=(y*w+x)*4;let c;if(n>.78)c=[122,104,70];else if(n>.55)c=[74,112,44];else c=[52,92,36];const j=(Math.random()-.5)*12;d[i]=c[0]+j;d[i+1]=c[1]+j;d[i+2]=c[2]+j;d[i+3]=255;}g.putImageData(img,0,0);});
+  gTex.wrapS=gTex.wrapT=THREE.RepeatWrapping;gTex.repeat.set(200,200);
+  const ground=mesh(new THREE.PlaneGeometry(2400,2400),new THREE.MeshStandardMaterial({map:gTex,roughness:1}));ground.rotation.x=-Math.PI/2;r.add(ground);
+  
   const sea=mesh(new THREE.PlaneGeometry(2400,2400),std(0x1b5d86,.2,.3));sea.rotation.x=-Math.PI/2;sea.position.set(1280,.08,0);r.add(sea);
+  // water fills the bare strip east of the grass, then a beach strip shows before the open sea
+  const shore=mesh(new THREE.PlaneGeometry(20,2400),std(0x1b5d86,.15,.3,{transparent:true,opacity:.92}));
+  shore.rotation.x=-Math.PI/2;shore.position.set(62,.07,0);r.add(shore);
+  // water surrounds the grass field, so the grass ends at the shoreline
+  const outerWater=new THREE.Mesh(new THREE.RingGeometry(94,1400,96),std(0x1b5d86,.15,.3,{transparent:true,opacity:.92}));
+  outerWater.rotation.x=-Math.PI/2;outerWater.position.y=.06;r.add(outerWater);
   const sand=mesh(new THREE.PlaneGeometry(18,2400),std(0xd9c38a,1));sand.rotation.x=-Math.PI/2;sand.position.set(80,.05,0);r.add(sand);
-  r.add(cyl(10,11,1,M.concrete,.5,40));
-  const trench=box(5,.2,14,M.dark,0,1.02,0);r.add(trench);
+  // weathered concrete with grid joints, cracks and stains
+  const padTex=canvasTex(512,512,(g,w,h)=>{
+    g.fillStyle='#8f8c84';g.fillRect(0,0,w,h);
+    g.strokeStyle='rgba(60,58,54,.35)';g.lineWidth=3;
+    for(let i=0;i<=w;i+=128){g.beginPath();g.moveTo(i,0);g.lineTo(i,h);g.stroke();g.beginPath();g.moveTo(0,i);g.lineTo(w,i);g.stroke();}
+    for(let k=0;k<7;k++){let x=Math.random()*w,y=Math.random()*h;g.strokeStyle='rgba(40,38,34,.55)';g.lineWidth=1.5;g.beginPath();g.moveTo(x,y);for(let s=0;s<6;s++){x+=rnd(-40,40);y+=rnd(-40,40);g.lineTo(x,y);}g.stroke();}
+    for(let k=0;k<9;k++){const sx=Math.random()*w,sy=Math.random()*h,gr=g.createRadialGradient(sx,sy,2,sx,sy,rnd(30,70));gr.addColorStop(0,'rgba(45,36,24,.45)');gr.addColorStop(1,'rgba(45,36,24,0)');g.fillStyle=gr;g.fillRect(0,0,w,h);}
+  });
+  r.add(mesh(new THREE.CylinderGeometry(10,11,1,48),std(0xffffff,.95,0,{map:padTex}),0,.5,0));
+  // yellow and black hazard ring at the pad edge
+  const hzTex=canvasTex(128,128,(g,w,h)=>{g.fillStyle='#ffbe29';g.fillRect(0,0,w,h);g.fillStyle='#14120e';for(let i=-w;i<w*2;i+=64){g.beginPath();g.moveTo(i,0);g.lineTo(i+32,0);g.lineTo(i+32-h,h);g.lineTo(i-h,h);g.closePath();g.fill();}});
+  hzTex.wrapS=hzTex.wrapT=THREE.RepeatWrapping;
+  const hazard=new THREE.Mesh(new THREE.RingGeometry(9.1,9.9,96),new THREE.MeshStandardMaterial({map:hzTex,roughness:.6}));
+  hazard.rotation.x=-Math.PI/2;hazard.position.y=1.015;r.add(hazard);
+  // flame trench: steel grate over a scorched recess
+  const grateTex=canvasTex(128,128,(g,w,h)=>{g.fillStyle='#2b303b';g.fillRect(0,0,w,h);g.strokeStyle='#8a93a6';g.lineWidth=8;for(let i=0;i<=w;i+=32){g.beginPath();g.moveTo(i,0);g.lineTo(i,h);g.stroke();g.beginPath();g.moveTo(0,i);g.lineTo(w,i);g.stroke();}});
+  r.add(box(5.2,.08,14.2,std(0xffffff,.6,.5,{map:grateTex}),0,1.04,0));
+  const scorchTex=canvasTex(256,256,(g,w,h)=>{const gr=g.createRadialGradient(w/2,h/2,8,w/2,h/2,w/2);gr.addColorStop(0,'rgba(18,12,8,.95)');gr.addColorStop(.6,'rgba(45,26,12,.6)');gr.addColorStop(1,'rgba(45,26,12,0)');g.fillStyle=gr;g.fillRect(0,0,w,h);});
+  const scorch=new THREE.Mesh(new THREE.PlaneGeometry(16,24),new THREE.MeshBasicMaterial({map:scorchTex,transparent:true,depthWrite:false}));
+  scorch.rotation.x=-Math.PI/2;scorch.position.y=1.012;r.add(scorch);
+  // sodium-style lamps around the pad
+  for(const a of[Math.PI/4,3*Math.PI/4,5*Math.PI/4,7*Math.PI/4]){
+    const lx=Math.cos(a)*13.5,lz=Math.sin(a)*13.5;
+    r.add(mesh(new THREE.CylinderGeometry(.12,.16,7,8),M.steel,lx,3.5,lz));
+    const lamp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffc070,blending:ADD,transparent:true,depthWrite:false,fog:false}));
+    lamp.scale.set(4,4,1);lamp.position.set(lx,7.2,lz);r.add(lamp);
+  }
+  // spotlight on the rocket during the countdown
+  const padSpot=new THREE.SpotLight(0xffe6c0,1.6,120,Math.PI/6,.5,1);
+  padSpot.position.set(-22,46,22);padSpot.target.position.set(0,9,0);r.add(padSpot,padSpot.target);
   const tw=new THREE.Group();tw.position.set(-4.4,1,0);r.add(tw);
   for(const [x,z] of[[-1.4,-1.4],[1.4,-1.4],[-1.4,1.4],[1.4,1.4]])tw.add(box(.28,19,.28,M.maroon,x,9.5,z));
   for(let y=1.5;y<19;y+=2.4){tw.add(box(3.1,.18,.18,M.steel,0,y,-1.4),box(3.1,.18,.18,M.steel,0,y,1.4),box(.18,.18,3.1,M.steel,-1.4,y,0),box(.18,.18,3.1,M.steel,1.4,y,0));}
@@ -727,7 +764,8 @@ const L={};
   L.arm=new THREE.Group();L.arm.position.set(1.4,13,0);L.arm.add(box(2.2,.5,.9,M.steel,1.1,0,0));tw.add(L.arm);
   const palmTrunk=std(0x7a5a3a,.9),palmLeaf=std(0x2f7d32,.8,0,{side:THREE.DoubleSide});
   rs=21;const PALMS=[];
-  for(let i=0;i<46;i++){
+  // palm trees removed from the launch site
+  for(let i=0;i<0;i++){
     const a=rr()*6.283,d=24+rr()*130,x=Math.cos(a)*d,z=Math.sin(a)*d;if(x>66)continue;
     const p=new THREE.Group(),h=6+rr()*4;p.position.set(x,0,z);p.rotation.y=rr()*6.28;
     const tr=cyl(.22,.35,h,palmTrunk,h/2,8);tr.rotation.z=.12;p.add(tr);
@@ -754,13 +792,231 @@ const L={};
      for(const q of PALMS){q.p.children.slice().forEach(c=>q.p.remove(c));const m=new THREE.Mesh(g,pm);m.scale.setScalar(q.h);m.castShadow=true;q.p.add(m);}
    }).catch(()=>{});}
   const roof=M.maroon;
-  [[-75,-70,22,24,16],[-45,55,26,8,14],[-110,25,12,10,12]].forEach(([x,z,w,h,d])=>{r.add(box(w,h,d,M.white,x,h/2,z),box(w+1,.8,d+1,roof,x,h+.4,z));});
+  // buildings removed from the launch site
   L.clouds=[];
   for(let i=0;i<34;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:puffTex,transparent:true,depthWrite:false,opacity:.85}));
     const sc=rnd(60,130);s.scale.set(sc,sc*.55,1);s.position.set(rnd(-180,220),rnd(150,820),rnd(-160,160));r.add(s);L.clouds.push(s);}
   L.rocket=makeRocket(false);r.add(L.rocket.g);
   L.smoke=new Puffs(r,240,puffTex,false);
 }
+
+/* ---------- grass field for the Hambantota launch site (procedural-grass technique, r128) ---------- */
+const GR=(()=>{
+  const GR_VS=`
+    attribute vec4 aPosRot;
+    attribute vec4 aScaleVar;
+    uniform float uTime, uHeight, uWindBase, uWindGust, uWindFreq, uHalf, uFadeStart, uFadeEnd;
+    uniform vec2 uWindDir, uCenter, uBlastPos;
+    uniform float uBlast;
+    uniform vec3 uCam;
+    varying vec2 vUv;
+    varying float vCV;
+    varying vec3 vWorld;
+    varying vec3 vN;
+    varying float vFade;
+    float gHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float gNoise(vec2 p){
+      vec2 i = floor(p), f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      float a = gHash(i), b = gHash(i + vec2(1.0, 0.0));
+      float c = gHash(i + vec2(0.0, 1.0)), d = gHash(i + vec2(1.0, 1.0));
+      return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+    }
+    void main(){
+      vUv = uv;
+      vCV = aScaleVar.w;
+      vec3 p = position;
+      p.x *= aScaleVar.x;
+      p.y *= uHeight * aScaleVar.y;
+      float ct = cos(aScaleVar.z), st = sin(aScaleVar.z);
+      p = vec3(p.x, p.y * ct - p.z * st, p.y * st + p.z * ct);
+      float r = aPosRot.w, cr = cos(r), sr = sin(r);
+      vec3 w = vec3(p.x * cr - p.z * sr, p.y, p.x * sr + p.z * cr) + aPosRot.xyz;
+      float h2 = uv.y * uv.y;
+      float ph = dot(w.xz, uWindDir) * 0.5 + uTime * 1.2;
+      vec2 sway = uWindDir * sin(ph) * uWindBase;
+      float gp = dot(w.xz, uWindDir) * uWindFreq + uTime * 2.5;
+      float env = smoothstep(0.3, 0.7, gNoise(w.xz * 0.02 + uTime * 0.3));
+      vec2 gust = uWindDir * sin(gp) * uWindGust * env;
+      float tp = uTime * 3.0 + gHash(floor(w.xz * 10.0)) * 6.283;
+      vec2 turb = vec2(sin(tp), cos(tp * 0.7)) * 0.1 * (0.5 + uWindGust * 0.5);
+      vec2 wind = (sway + gust + turb) * h2;
+      w.xz += wind;
+      float bd = distance(w.xz, uBlastPos);
+      float bf = uBlast * (1.0 - smoothstep(0.0, 48.0, bd));
+      vec2 bdir = (w.xz - uBlastPos) / max(bd, 0.001);
+      w.xz += bdir * bf * h2 * 2.5;
+      w.y -= bf * h2 * 0.5;
+      vN = normalize(vec3(sr, 0.0, cr) + vec3(wind.x, 0.0, wind.y) * 0.4);
+      float dist = distance(uCam, w);
+      float edge = max(abs(w.x - uCenter.x), abs(w.z - uCenter.y)) / uHalf;
+      vFade = (1.0 - smoothstep(uFadeStart, uFadeEnd, dist)) * (1.0 - smoothstep(0.85, 1.0, edge));
+      vWorld = w;
+      gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+    }
+  `;
+  const GR_FS=`
+    precision highp float;
+    uniform vec3 uBase, uTip, uDry, uSunDir, uSun, uAmb, uFog, uCam;
+    uniform float uDryAmt, uAO, uSSS, uFogNear, uFogFar;
+    varying vec2 vUv;
+    varying float vCV;
+    varying vec3 vWorld;
+    varying vec3 vN;
+    varying float vFade;
+    void main(){
+      if(vFade < 0.01) discard;
+      float t = vUv.y;
+      vec3 col = mix(uBase, uTip, t);
+      col = mix(col, uDry, vCV * uDryAmt);
+      col *= 1.0 + (vCV - 0.5) * 0.15;
+      col *= mix(1.0 - uAO, 1.0, smoothstep(0.0, 0.3, t));
+      vec3 N = normalize(vN);
+      if(!gl_FrontFacing) N = -N;
+      vec3 Ld = normalize(uSunDir);
+      vec3 V = normalize(uCam - vWorld);
+      float diffuse = max(dot(N, Ld) * 0.5 + 0.5, 0.0);
+      float sss = pow(max(dot(-V, Ld), 0.0), 3.0) * uSSS * t;
+      float spec = pow(max(dot(N, normalize(Ld + V)), 0.0), 32.0) * 0.15;
+      vec3 lit = col * (uSun * diffuse + uAmb * 0.5) + uSun * sss + uSun * spec;
+      lit = mix(lit, uFog, smoothstep(uFogNear, uFogFar, length(uCam - vWorld)));
+      gl_FragColor = vec4(lit, 1.0);
+    }
+  `;
+  const CX = -12, CZ = 0, HALF = 64;          // field covers x -76..52; sand and sea start near x 70
+  const SUN = new THREE.Vector3(70, 90, 50).normalize();
+  const P = { width: .1, height: 1.5, curvature: .45, segments: 5, density: 25, base: 0x1a7a1a, tip: 0x4ab82e, dry: 0xd98a1e, dryAmount: .06, windBase: .3, windGust: .6 };   // tropical: broad, lush, lime tips, a few gold-dry blades
+  const dens = Math.min(P.density, 300000 / ((HALF * 2) * (HALF * 2)));
+  const step = 1 / Math.sqrt(dens), pr = [], sv = [];
+  let sd = 12345;
+  const rnd01 = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+  for (let gx = CX - HALF; gx < CX + HALF; gx += step) {
+    for (let gz = CZ - HALF; gz < CZ + HALF; gz += step) {
+      const x = gx + (rnd01() - .5) * step, z = gz + (rnd01() - .5) * step;
+      if (Math.hypot(x, z) < 13 || x > 64) continue;   // keep the pad, tower and trench clear
+      if (rnd01() > .6 + .4 * smooth(.3, .7, vnoise(x * .05 + 40, z * .05 + 40))) continue; // only a few bare spots
+      pr.push(x, .02, z, rnd01() * Math.PI * 2);
+      sv.push(.7 + rnd01() * .6, .6 + rnd01() * .8, (rnd01() - .5) * .3, rnd01());
+    }
+  }
+  const pos = [], uv = [], idx = [];
+  for (let i = 0; i <= P.segments; i++) {
+    const t = i / P.segments, x = 2 * (1 - t) * t * P.curvature, w = P.width * (1 - t);
+    pos.push(x - w / 2, t, 0, x + w / 2, t, 0);
+    uv.push(0, t, 1, t);
+  }
+  for (let i = 0; i < P.segments; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const geo = new THREE.InstancedBufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.setAttribute('aPosRot', new THREE.InstancedBufferAttribute(new Float32Array(pr), 4));
+  geo.setAttribute('aScaleVar', new THREE.InstancedBufferAttribute(new Float32Array(sv), 4));
+  geo.maxInstancedCount = geo.instanceCount = pr.length / 4;
+  const uni = {
+    uTime: { value: 0 }, uHeight: { value: P.height },
+    uWindDir: { value: new THREE.Vector2(1, .3).normalize() },
+    uWindBase: { value: P.windBase }, uWindGust: { value: P.windGust }, uWindFreq: { value: .3 },
+    uCam: { value: new THREE.Vector3() }, uCenter: { value: new THREE.Vector2(CX, CZ) }, uHalf: { value: HALF },
+    uFadeStart: { value: 95 }, uFadeEnd: { value: 125 },
+    uBase: { value: new THREE.Color(P.base) }, uTip: { value: new THREE.Color(P.tip) }, uDry: { value: new THREE.Color(P.dry) },
+    uDryAmt: { value: P.dryAmount }, uAO: { value: .55 }, uSSS: { value: .5 },
+    uSunDir: { value: SUN }, uSun: { value: new THREE.Color(0xffe2b8) }, uAmb: { value: new THREE.Color(0x6a7fa0) },
+    uFog: { value: new THREE.Color(0xf0c08a) }, uFogNear: { value: 60 }, uFogFar: { value: 160 }, uBlast: { value: 0 }, uBlastPos: { value: new THREE.Vector2(0, 0) }
+  };
+  const mat = new THREE.ShaderMaterial({ uniforms: uni, vertexShader: GR_VS, fragmentShader: GR_FS, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.frustumCulled = false;
+  roots.launch.add(mesh);   // only visible during the launch scene
+
+  // edge ferns: clumps of wide, drooping blades around the outer field
+  {
+    const FP = { width: .26, height: .7, curvature: .9, segments: 3, base: 0x0d4f16, tip: 0x2f8a2a };
+    const fpr = [], fsv = [];
+    let fs = 987;
+    const fr = () => (fs = fs * 16807 % 2147483647) / 2147483647;
+    for (let c = 0; c < 480; c++) {
+      const cx = CX + (fr() * 2 - 1) * HALF, cz = CZ + (fr() * 2 - 1) * HALF;
+      const e = Math.max(Math.abs(cx - CX), Math.abs(cz - CZ)) / HALF;
+      if (e < .6 || e > .95 || cx > 60 || Math.hypot(cx, cz) < 13) continue;
+      for (let k = 0; k < 7; k++) {
+        const a = k / 7 * Math.PI * 2 + fr() * .4;
+        fpr.push(cx + Math.cos(a) * .25, .02, cz + Math.sin(a) * .25, a);
+        fsv.push(.85 + fr() * .3, .75 + fr() * .4, (fr() - .5) * .2, fr());
+      }
+    }
+    const fpos = [], fuv = [], fidx = [];
+    for (let i = 0; i <= FP.segments; i++) {
+      const t = i / FP.segments, x = 2 * (1 - t) * t * FP.curvature, w = FP.width * (1 - t);
+      fpos.push(x - w / 2, t, 0, x + w / 2, t, 0);
+      fuv.push(0, t, 1, t);
+    }
+    for (let i = 0; i < FP.segments; i++) { const a = i * 2; fidx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    const fgeo = new THREE.InstancedBufferGeometry();
+    fgeo.setAttribute('position', new THREE.Float32BufferAttribute(fpos, 3));
+    fgeo.setAttribute('uv', new THREE.Float32BufferAttribute(fuv, 2));
+    fgeo.setIndex(fidx);
+    fgeo.setAttribute('aPosRot', new THREE.InstancedBufferAttribute(new Float32Array(fpr), 4));
+    fgeo.setAttribute('aScaleVar', new THREE.InstancedBufferAttribute(new Float32Array(fsv), 4));
+    fgeo.maxInstancedCount = fgeo.instanceCount = fpr.length / 4;
+    const fmat = new THREE.ShaderMaterial({
+      uniforms: Object.assign({}, uni, {
+        uHeight: { value: FP.height }, uBase: { value: new THREE.Color(FP.base) }, uTip: { value: new THREE.Color(FP.tip) },
+        uDryAmt: { value: 0 }, uWindBase: { value: .18 }, uWindGust: { value: .35 }
+      }),
+      vertexShader: GR_VS, fragmentShader: GR_FS, side: THREE.DoubleSide
+    });
+    const fmesh = new THREE.Mesh(fgeo, fmat);
+    fmesh.frustumCulled = false;
+    roots.launch.add(fmesh);
+  }
+
+  // dark contact shadow around the pad so it sits on the ground
+  {
+    const sh = new THREE.Mesh(new THREE.CircleGeometry(15, 48), new THREE.MeshBasicMaterial({ color: 0x1a120a, transparent: true, opacity: .5, depthWrite: false }));
+    sh.rotation.x = -Math.PI / 2;
+    sh.position.y = .03;
+    roots.launch.add(sh);
+  }
+  return {
+    update(cam, blast) {
+      uni.uTime.value = clock;
+      uni.uBlast.value = blast;
+      uni.uCam.value.copy(cam.position);
+      if (scn.fog) uni.uFog.value.copy(scn.fog.color);
+    }
+  };
+})();
+
+/* ---------- birds that rise off the grass when the rocket lifts off ---------- */
+const BIRDS=(()=>{
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute([0,.1,0,-.6,.32,0,0,0,0, 0,.1,0,0,0,0,.6,.32,0],3));
+  const mat=new THREE.MeshBasicMaterial({color:0x1d1a18,side:THREE.DoubleSide});
+  const grp=new THREE.Group();grp.visible=false;roots.launch.add(grp);
+  const flock=[];
+  for(let i=0;i<14;i++){const m=new THREE.Mesh(geo,mat),s=1.2+Math.random()*.6;grp.add(m);flock.push({m,s,v:new THREE.Vector3(),ph:Math.random()*6.28});}
+  let t=-1;
+  return{
+    go(){
+      grp.visible=true;t=0;
+      for(const b of flock){
+        b.m.position.set(-6+(Math.random()-.5)*26,1.5+Math.random()*2,-30+(Math.random()-.5)*26);
+        b.v.set(-2+(Math.random()-.5)*2,6+Math.random()*4,-4+(Math.random()-.5)*2);
+      }
+    },
+    update(dt){
+      if(t<0)return;
+      t+=dt;
+      for(const b of flock){
+        b.ph+=dt*14;
+        b.m.position.addScaledVector(b.v,dt);
+        b.m.scale.set(b.s,b.s*(.5+.5*Math.abs(Math.sin(b.ph))),b.s);
+      }
+      if(t>9){grp.visible=false;t=-1;}
+    }
+  };
+})();
 
 /* flight world */
 const F={objs:[]};
@@ -887,7 +1143,20 @@ fetch('/_blob/a3027477221a0e263171c44173099f49').then(r=>r.arrayBuffer()).then(b
 const CUT={};
 {
   const r=roots.moon;
-  CUT.rock=new THREE.Mesh(ROCKS[2],std(0x6a5a50,.9,0,{flatShading:true,emissive:0x4a1a00,fog:false}));r.add(CUT.rock);
+  const asteroidGeo=()=>{const g=new THREE.IcosahedronGeometry(1,3),p=g.attributes.position,cr=[];for(let k=0;k<5;k++)cr.push([new V(rnd(-1,1),rnd(-1,1),rnd(-1,1)).normalize(),rnd(.12,.28)]);
+    for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);let d=1+.2*Math.sin(x*3.1+1.3)*Math.sin(y*2.7+2.1)+.1*Math.sin(z*5.3)+.07*Math.sin((x+y+z)*6.5);
+      for(const [v,rad] of cr){const dt=x*v.x+y*v.y+z*v.z,q=(dt-(1-rad*1.2))/(rad*1.2);if(q>0)d-=.12*q;}
+      p.setXYZ(i,x*d,y*d,z*d);}
+    g.computeVertexNormals();return g;};
+  const rockTex=()=>{const N=512,c=document.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d'),im=g.createImageData(N,N),d=im.data;
+    for(let y=0;y<N;y++)for(let x=0;x<N;x++){const v=fbm(x/40+7,y/40+3)*.6+vnoise(x*.6,y*.6)*.4,s2=clamp(.22+v*.5,0,1)*255,i=(y*N+x)*4;d[i]=d[i+1]=d[i+2]=s2;d[i+3]=255;}
+    g.putImageData(im,0,0);
+    for(let k=0;k<160;k++){g.fillStyle='rgba(255,220,170,'+(.08+rnd(0,.25))+')';g.beginPath();g.arc(rnd(0,N),rnd(0,N),rnd(.8,2.2),0,7);g.fill();}
+    for(let k=0;k<26;k++){g.strokeStyle='rgba(20,12,8,'+(.25+rnd(0,.3))+')';g.lineWidth=rnd(1,3);g.beginPath();let x=rnd(0,N),y=rnd(0,N);g.moveTo(x,y);for(let j=0;j<6;j++){x+=rnd(-18,18);y+=rnd(-18,18);g.lineTo(x,y);}g.stroke();}
+    const t2=new THREE.CanvasTexture(c);t2.wrapS=t2.wrapT=THREE.RepeatWrapping;return t2;};
+  const rt=rockTex();
+  CUT.rock=new THREE.Mesh(asteroidGeo(),new THREE.MeshStandardMaterial({map:rt,bumpMap:rt,bumpScale:.6,roughness:.9,flatShading:true,color:0xffffff,fog:false}));r.add(CUT.rock);
+  CUT.heat=new THREE.Mesh(CUT.rock.geometry,new THREE.ShaderMaterial({uniforms:{uEarth:{value:new V(0,1,0)}},vertexShader:'varying vec3 vN;void main(){vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position*1.035,1.0);}',fragmentShader:'uniform vec3 uEarth;varying vec3 vN;void main(){float f=pow(max(dot(normalize(vN),normalize(uEarth)),0.0),1.6);vec3 col=mix(vec3(0.35,0.06,0.0),vec3(1.0,0.65,0.25),f);gl_FragColor=vec4(col,f*0.85);}',transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));CUT.rock.add(CUT.heat);
   const mkGlow=c=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:c,blending:ADD,transparent:true,depthWrite:false,fog:false,toneMapped:false}));r.add(s);return s;};
   CUT.aglow=mkGlow(0xffa050);CUT.flash=mkGlow(0xffffff);CUT.fire=mkGlow(0xff6a1a);CUT.lava=mkGlow(0xff5a10);
   const ringMat=o=>new THREE.MeshBasicMaterial({color:0xffd9a8,transparent:true,opacity:o,blending:ADD,side:THREE.DoubleSide,depthWrite:false,fog:false,toneMapped:false});
@@ -965,6 +1234,8 @@ const Launch={
   finish(){if(this.done)return;this.done=true;rumble(0);fadeTo(Flight);},
   update(dt){
     this.t+=dt;const t=this.t,RK=L.rocket,rp=RK.g.position;
+    GR.update(cam, this.lift ? clamp(this.lt / 2.5, 0, 1) * clamp(1 - this.alt / 350, 0, 1) * (0.85 + 0.15 * Math.sin(clock * 40)) : 0);
+    BIRDS.update(dt);
     const pr=consumeAct();if(pr&&this.lift&&t>1.5)this.finish();
     waveCloth(L.towerFlag,clock,.15);
     L.light.visible=((clock*2)|0)%2===0;
@@ -976,7 +1247,7 @@ const Launch={
       if(t>4.6)L.arm.rotation.y=-smooth(4.6,6,t)*1.3;
       if(t>2.5&&Math.random()<.35)L.smoke.emit(rnd(-1,1),rnd(3,8),1.2,rnd(1,3),rnd(-.2,.6),rnd(-1,1),{life:2.2,s0:1,s1:4,op:.5,c:0xffffff,dr:.6});
       if(t>=7&&!this.ready){this.ready=true;showCount(0);setCap('Press Space (or tap) to launch','ආරම්භ කිරීමට Space ඔබන්න (හෝ තට්ටු කරන්න)',999);}
-      if(this.ready&&pr){this.lift=true;S.liftoff();Music.ph='burn';Music.now(liftHit);rumble(.6);shake=1;setCap('Liftoff!','ගුවන්ගත විය!',2.2);}
+      if(this.ready&&pr){this.lift=true;BIRDS.go();S.liftoff();Music.ph='burn';Music.now(liftHit);rumble(.6);shake=1;setCap('Liftoff!','ගුවන්ගත විය!',2.2);}
       const a=.7+t*.07,r=58-t*3;cam.position.set(Math.sin(a)*r,6+t*.9,Math.cos(a)*r);cam.lookAt(0,10,0);
     }else{
       this.lt+=dt;
@@ -1393,8 +1664,11 @@ const Cutscene={
     if(t>=CS.AST&&!this.impact){
       if(!this.astart){this.astart=true;Music.ph='tense';S.whoosh();rumble(.3);}
       const u=clamp((t-CS.AST)/(CS.HIT-CS.AST),0,1),p=CUT.rock.position;
-      p.lerpVectors(this.S0,this.H,Math.pow(u,2.2));CUT.rock.rotation.x+=dt*2;CUT.rock.rotation.y+=dt*1.3;CUT.rock.scale.setScalar(8);CUT.rock.visible=true;
-      CUT.aglow.visible=true;CUT.aglow.position.copy(p);CUT.aglow.scale.setScalar(60);
+      p.lerpVectors(this.S0,this.H,Math.pow(u,2.2));CUT.rock.rotation.x+=dt*2;CUT.rock.rotation.y+=dt*1.3;CUT.rock.rotation.z+=dt*(.9+.6*Math.sin(t*1.7));CUT.rock.scale.setScalar(8);CUT.rock.visible=true;
+      CUT.heat.material.uniforms.uEarth.value.copy(E).sub(p).normalize();
+      CUT.aglow.visible=true;CUT.aglow.position.copy(p);CUT.aglow.scale.setScalar(60*(1+.12*Math.sin(t*9)));
+      const td=this.H.clone().sub(this.S0).normalize();
+      for(let i=0;i<6;i++){const tv=rnd(2,6);sparks.emit(p.x+rnd(-2,2),p.y+rnd(-2,2),p.z+rnd(-2,2),-td.x*tv+rnd(-1.5,1.5),-td.y*tv+rnd(-1.5,1.5),-td.z*tv+rnd(-1.5,1.5),{life:rnd(.9,1.6),s0:6,s1:.6,op:.85,c:0xffd080,c1:0xff3a00});}
       for(let i=0;i<4;i++)sparks.emit(p.x+rnd(-2,2),p.y+rnd(-2,2),p.z+rnd(-2,2),rnd(-3,3),rnd(-3,3),rnd(-3,3),{life:rnd(.6,1.1),s0:7,s1:.8,op:.9,c:0xffd080,c1:0xff3a00});
     }
     // impact: light cracks spread over the surface
