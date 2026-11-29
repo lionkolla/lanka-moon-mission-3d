@@ -157,7 +157,7 @@ let lang='en';
 const T=(en,si)=>lang==='si'?si:en;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t,rnd=(a,b)=>a+Math.random()*(b-a);
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
-const G={score:0,time:0,running:false,land:'',landX:0};
+const G={score:0,time:0,running:false,land:'',landX:0,starsGot:0,starsMissed:0};
 let clock=0,shake=0;
 
 /* ---------- noise ---------- */
@@ -1232,12 +1232,12 @@ function setUI(){
   $('m-start').textContent=T('Start mission','ගමන අරඹන්න');
   $('m-hint').textContent=T('Arrow keys or WASD to fly, Space to act. In space you can also drag on the screen to steer. On a phone use the buttons below, best in landscape.','ඊතල යතුරු හෝ WASD, ක්‍රියාවට Space. අභ්‍යවකාශයේදී තිරය ඇදීමෙන්ද පාලනය කළ හැක. ජංගමයේ පහත බොත්තම් භාවිතා කරන්න, තිරස්ව හොඳම.');
   document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.l===lang)));
-  const aft=endMode==='after',over=endMode==='over';$('e-cont').hidden=aft||over;$('e-again').hidden=!(aft||over);$('end').classList.toggle('dark',aft||over);$('e-cont').textContent=T('Continue','ඉදිරියට');
+  const aft=endMode==='after',over=endMode==='over';$('e-cont').hidden=true;$('e-again').hidden=false;$('end').classList.toggle('dark',aft||over);$('e-cont').textContent=T('Continue','ඉදිරියට');
   $('e-kick').textContent=over?T('Mission failed','ගමන අසාර්ථකයි'):aft?T('Signal lost','සංඥාව නැති විය'):T('Mission complete','ගමන සාර්ථකයි');
   $('e-title').textContent=over?T('Rocket lost','රොකට් නැති විය'):aft?T('Only silence','නිහඬතාවය පමණි'):T('Sri Lanka is on the Moon','ශ්‍රී ලංකාව සඳ මත');
-  $('e-sub').textContent=over?T('The rocket broke apart in the asteroid field.','රොකට් ග්‍රහක පටිය තුළ කැඩී විනාශ විය.'):aft?T('Earth is gone. The flag still stands on the Moon.','පෘථිවිය නැත. කොඩිය තවමත් සඳ මත ඇත.'):T('The lion flag stands on the lunar surface.','සිංහ ධජය සඳ මතුපිට සිටුවා ඇත.');
+  $('e-sub').textContent=over?T('The rocket broke apart in the asteroid field.','රොකට් ග්‍රහක පටිය තුළ කැඩී විනාශ විය.'):aft?G.starsMissed>0?T('Earth exploded. You missed a star, so the flag stands alone on the Moon.','පෘථිවිය පිපිරී ගියේය. තරුවක් මග හැරුණු නිසා කොඩිය සඳ මත තනිව සිටී.'):T('Earth is gone. The flag still stands on the Moon.','පෘථිවිය නැත. කොඩිය තවමත් සඳ මත ඇත.'):T('You collected every star! The lion flag flies on the Moon and the whole island celebrates.','තරු සියල්ල එකතු කළා! සිංහ ධජය සඳ මත ලෙළදෙයි, මුළු දිවයිනම සතුටු වේ.');
   const ld=over?'—':G.land==='pad'?T('Perfect','පරිපූර්ණ'):T('Good','හොඳයි');
-  $('e-stats').textContent=T(`Score: ${G.score}  ·  Landing: ${ld}  ·  Mission time: ${fmtTime(G.time)}`,`ලකුණු: ${G.score}  ·  ගොඩබැසීම: ${ld}  ·  ගමන් කාලය: ${fmtTime(G.time)}`);
+  $('e-stats').textContent=T(`Score: ${G.score}  ·  Stars: ${G.starsGot}/${G.starsGot+G.starsMissed}  ·  Landing: ${ld}  ·  Mission time: ${fmtTime(G.time)}`,`ලකුණු: ${G.score}  ·  තරු: ${G.starsGot}/${G.starsGot+G.starsMissed}  ·  ගොඩබැසීම: ${ld}  ·  ගමන් කාලය: ${fmtTime(G.time)}`);
   $('e-again').textContent=over?T('Retry','නැවත උත්සාහ කරන්න'):T('Fly again','නැවත පියාසර කරන්න');
   $('e-menu').textContent=T('Menu','මෙනුව');
   $('pb-act').textContent=T('ACT','ක්‍රියා');
@@ -1374,7 +1374,7 @@ const Flight={
     earthG.visible=false;moonBall.visible=true;moonBall.scale.setScalar(240);sunSprite.visible=true;sunSprite.position.set(-900,500,-1600);
     for(const o of F.objs)F.holder.parent.remove(o.m);F.objs=[];F.debris.clear();sparks.clear();
     Object.assign(this,{dist:0,total:5400,px:0,py:0,vx:0,vy:0,hull:3,hits:0,exploded:false,expT:0,expDone:false,inv:0,ta:.8,ts:.4,done:false,dt2:0,warnT:0});
-    F.holder.position.set(0,0,0);F.holder.visible=true;
+    G.starsGot=0;G.starsMissed=0;F.holder.position.set(0,0,0);F.holder.visible=true;
     Music.lvl=0;Music.ph='';Music.set('flight');rumble(.12);
     setCap('Dodge the asteroids, collect the stars','ග්‍රහක මඟහරින්න, තරු එකතු කරන්න',3);
   },
@@ -1412,9 +1412,9 @@ const Flight={
     for(let i=F.objs.length-1;i>=0;i--){
       const o=F.objs[i],m=o.m;m.position.z+=spd*dt;m.rotation.x+=o.spin.x*dt;m.rotation.y+=o.spin.y*dt+(o.type==='rock'?0:dt*2);
       const nz=clamp(m.position.z,-4,3),dx=m.position.x-hp.x,dy=m.position.y-hp.y,dz=m.position.z-nz,d=Math.sqrt(dx*dx+dy*dy+dz*dz);
-      let gone=m.position.z>30;
+      let gone=m.position.z>30;if(gone&&o.type==='star')G.starsMissed++;
       if(!gone&&!this.exploded&&d<o.r*.85+1.1){
-        if(o.type==='star'){G.score++;S.star(G.score);sparks.burst(m.position.x,m.position.y,m.position.z,16,8,{life:.6,s0:1,s1:.1,c:'#ffbe29',dr:2});gone=true;}
+        if(o.type==='star'){G.score++;G.starsGot++;S.star(G.score);sparks.burst(m.position.x,m.position.y,m.position.z,16,8,{life:.6,s0:1,s1:.1,c:'#ffbe29',dr:2});gone=true;}
         else if(o.type==='kit'){this.hull=Math.min(3,this.hull+1);S.repair();setCap('Hull repaired','යානය අලුත්වැඩියා විය',1.6);gone=true;}
         else if(this.inv<=0){
           this.hull--;this.inv=1.5;S.hit();shake=.8;gone=true;this.hits++;if(this.hits>=1)this.explode(hp);
@@ -1569,7 +1569,7 @@ const Surface={
         this.ang+=dt*.22;const r=12,cx=fp.x+Math.sin(this.ang)*r,cz=fp.z+Math.cos(this.ang)*r;
         cam.position.lerp(new V(cx,Math.max(this.fy+3.6,moonH(cx,cz)+2),cz),1-Math.exp(-dt*2));cam.lookAt(fp.x,this.fy+2.2,fp.z);
         this.fwT-=dt;if(this.fwT<=0){this.fwT=rnd(.45,.9);this.firework(fp);}
-        if(t>9&&!this.ended){this.ended=true;G.running=false;Music.ph='end';endMode='win';showUI('end');}
+        if(t>9&&!this.ended){this.ended=true;G.running=false;Music.ph='end';if(G.starsMissed===0){endMode='win';showUI('end');}else{hideUI();fadeTo(Cutscene);}}
       }else{const rx=Math.cos(this.yaw),rz=-Math.sin(this.yaw);cam.position.lerp(new V(fp.x+rx*6-f.x*4,this.fy+3,fp.z+rz*6-f.z*4),1-Math.exp(-dt*2));cam.lookAt(fp.x,this.fy+2,fp.z);}
       if(this.shells)for(let i=this.shells.length-1;i>=0;i--){const s=this.shells[i];s.t-=dt;s.p.addScaledVector(s.v,dt);
         sparks.emit(s.p.x,s.p.y,s.p.z,0,0,0,{life:.4,s0:.6,s1:.1,c:'#ffe7a0'});
