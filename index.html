@@ -1417,7 +1417,7 @@ const Flight={
         if(o.type==='star'){G.score++;S.star(G.score);sparks.burst(m.position.x,m.position.y,m.position.z,16,8,{life:.6,s0:1,s1:.1,c:'#ffbe29',dr:2});gone=true;}
         else if(o.type==='kit'){this.hull=Math.min(3,this.hull+1);S.repair();setCap('Hull repaired','යානය අලුත්වැඩියා විය',1.6);gone=true;}
         else if(this.inv<=0){
-          this.hull--;this.inv=1.5;S.hit();shake=.8;gone=true;this.hits++;if(this.hits>=2)this.explode(hp);
+          this.hull--;this.inv=1.5;S.hit();shake=.8;gone=true;this.hits++;if(this.hits>=1)this.explode(hp);
           F.debris.burst(m.position.x,m.position.y,m.position.z,18,10,{life:1.2,s0:1.5,s1:3,op:.7,c:0x8f8478,dr:1});
           sparks.burst(hp.x,hp.y,0,20,12,{life:.6,s0:1,s1:.1,cs:['#ff8a3a','#ffd070'],dr:2});
           if(this.hull<=0){this.hull=3;this.dist=Math.max(0,this.dist-650);S.repair();setCap('Emergency repair! You lost some distance','හදිසි අලුත්වැඩියාව! දුර ටිකක් අහිමි විය',2.4);}
