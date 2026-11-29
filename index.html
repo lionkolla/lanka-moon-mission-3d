@@ -712,15 +712,9 @@ const menuRocket=makeRocket(false);menuRocket.g.position.set(7,1.5,0);menuRocket
 const L={};
 {
   const r=roots.launch;
-  const gg=new THREE.PlaneGeometry(2400,2400,120,120);gg.rotateX(-Math.PI/2);{const gp=gg.attributes.position,gc=[];for(let i=0;i<gp.count;i++){const x=gp.getX(i),z=gp.getZ(i),n=vnoise(x*.02,z*.02)*.3+fbm(x*.01+5,z*.01+9)*.25,dry=clamp((fbm(x*.006+31,z*.006+2)-.5)*2,0,1),k=.85+n*.3-dry*.12;gc.push(.333*k+dry*.08,.49*k+dry*.05,.235*k);}gg.setAttribute('color',new THREE.Float32BufferAttribute(gc,3));gg.computeVertexNormals();}
-  const ground=new THREE.Mesh(gg,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}));ground.receiveShadow=true;r.add(ground);
+  const ground=mesh(new THREE.PlaneGeometry(2400,2400),std(0x557d3c,1));ground.rotation.x=-Math.PI/2;r.add(ground);
   const sea=mesh(new THREE.PlaneGeometry(2400,2400),std(0x1b5d86,.2,.3));sea.rotation.x=-Math.PI/2;sea.position.set(1280,.08,0);r.add(sea);
   const sand=mesh(new THREE.PlaneGeometry(18,2400),std(0xd9c38a,1));sand.rotation.x=-Math.PI/2;sand.position.set(80,.05,0);r.add(sand);
-  const bushMat=std(0x2f6b2c,.9),rockM=std(0x6f6a64,.95);
-  for(let i=0;i<70;i++){const x=-260+rr()*320,z=(rr()-.5)*420;if(x>62||Math.hypot(x,z)<26)continue;const s=.8+rr()*1.8;const b=mesh(new THREE.SphereGeometry(s,8,6),bushMat,x,s*.5,z);b.scale.y=.6;r.add(b);}
-  for(let i=0;i<40;i++){const x=-200+rr()*260,z=(rr()-.5)*380;if(x>55||Math.hypot(x,z)<22)continue;const s=.3+rr()*.9;const k=mesh(new THREE.SphereGeometry(s,6,5),rockM,x,s*.3,z);k.scale.y=.6;r.add(k);}
-  const lampM=new THREE.MeshBasicMaterial({color:0xffe2a0});
-  for(const zz of[-46,46])for(let i=0;i<12;i++){const x=-70+i*11;r.add(box(.3,3,.3,M.steel,x,1.5,zz),mesh(new THREE.SphereGeometry(.35,8,6),lampM,x,3.1,zz));}
   r.add(cyl(10,11,1,M.concrete,.5,40));
   const trench=box(5,.2,14,M.dark,0,1.02,0);r.add(trench);
   const tw=new THREE.Group();tw.position.set(-4.4,1,0);r.add(tw);
