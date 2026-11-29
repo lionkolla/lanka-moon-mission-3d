@@ -1232,13 +1232,13 @@ function setUI(){
   $('m-start').textContent=T('Start mission','ගමන අරඹන්න');
   $('m-hint').textContent=T('Arrow keys or WASD to fly, Space to act. In space you can also drag on the screen to steer. On a phone use the buttons below, best in landscape.','ඊතල යතුරු හෝ WASD, ක්‍රියාවට Space. අභ්‍යවකාශයේදී තිරය ඇදීමෙන්ද පාලනය කළ හැක. ජංගමයේ පහත බොත්තම් භාවිතා කරන්න, තිරස්ව හොඳම.');
   document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.l===lang)));
-  const aft=endMode==='after';$('e-cont').hidden=aft;$('e-again').hidden=!aft;$('end').classList.toggle('dark',aft);$('e-cont').textContent=T('Continue','ඉදිරියට');
-  $('e-kick').textContent=aft?T('Signal lost','සංඥාව නැති විය'):T('Mission complete','ගමන සාර්ථකයි');
-  $('e-title').textContent=aft?T('Only silence','නිහඬතාවය පමණි'):T('Sri Lanka is on the Moon','ශ්‍රී ලංකාව සඳ මත');
-  $('e-sub').textContent=aft?T('Earth is gone. The flag still stands on the Moon.','පෘථිවිය නැත. කොඩිය තවමත් සඳ මත ඇත.'):T('The lion flag stands on the lunar surface.','සිංහ ධජය සඳ මතුපිට සිටුවා ඇත.');
-  const ld=G.land==='pad'?T('Perfect','පරිපූර්ණ'):T('Good','හොඳයි');
+  const aft=endMode==='after',over=endMode==='over';$('e-cont').hidden=aft||over;$('e-again').hidden=!(aft||over);$('end').classList.toggle('dark',aft||over);$('e-cont').textContent=T('Continue','ඉදිරියට');
+  $('e-kick').textContent=over?T('Mission failed','ගමන අසාර්ථකයි'):aft?T('Signal lost','සංඥාව නැති විය'):T('Mission complete','ගමන සාර්ථකයි');
+  $('e-title').textContent=over?T('Rocket lost','රොකට් නැති විය'):aft?T('Only silence','නිහඬතාවය පමණි'):T('Sri Lanka is on the Moon','ශ්‍රී ලංකාව සඳ මත');
+  $('e-sub').textContent=over?T('The rocket broke apart in the asteroid field.','රොකට් ග්‍රහක පටිය තුළ කැඩී විනාශ විය.'):aft?T('Earth is gone. The flag still stands on the Moon.','පෘථිවිය නැත. කොඩිය තවමත් සඳ මත ඇත.'):T('The lion flag stands on the lunar surface.','සිංහ ධජය සඳ මතුපිට සිටුවා ඇත.');
+  const ld=over?'—':G.land==='pad'?T('Perfect','පරිපූර්ණ'):T('Good','හොඳයි');
   $('e-stats').textContent=T(`Score: ${G.score}  ·  Landing: ${ld}  ·  Mission time: ${fmtTime(G.time)}`,`ලකුණු: ${G.score}  ·  ගොඩබැසීම: ${ld}  ·  ගමන් කාලය: ${fmtTime(G.time)}`);
-  $('e-again').textContent=T('Fly again','නැවත පියාසර කරන්න');
+  $('e-again').textContent=over?T('Retry','නැවත උත්සාහ කරන්න'):T('Fly again','නැවත පියාසර කරන්න');
   $('e-menu').textContent=T('Menu','මෙනුව');
   $('pb-act').textContent=T('ACT','ක්‍රියා');
 }
@@ -1393,7 +1393,7 @@ const Flight={
     F.objs.push({m,type,r,spin:new V(rnd(-1.5,1.5),rnd(-1.5,1.5),rnd(-1,1))});
   },
   update(dt){
-    if(this.exploded){this.expT-=dt;F.holder.visible=false;if(this.expT<=0&&!this.expDone){this.expDone=true;fadeTo(Launch);}}
+    if(this.exploded){this.expT-=dt;F.holder.visible=false;if(this.expT<=0&&!this.expDone){this.expDone=true;G.running=false;Music.ph='silent';endMode='over';showUI('end');}}
     const prog=clamp(this.dist/this.total,0,1),spd=70+prog*40;
     if(!this.done)this.dist+=spd*dt;
     Music.lvl=prog;
