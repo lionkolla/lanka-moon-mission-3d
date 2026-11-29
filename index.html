@@ -1378,7 +1378,7 @@ const Flight={
     Music.lvl=0;Music.ph='';Music.set('flight');rumble(.12);
     setCap('Dodge the asteroids, collect the stars','ග්‍රහක මඟහරින්න, තරු එකතු කරන්න',3);
   },
-  explode(pos){this.exploded=true;this.expT=2.6;this.expDone=false;S.boom();shake=1.5;rumble(.6);
+  explode(pos){this.exploded=true;this.expT=0;this.expDone=true;F.holder.visible=false;G.running=false;Music.ph='silent';endMode='over';S.boom();shake=1.5;rumble(.6);showUI('end');
     sparks.burst(pos.x,pos.y,0,120,30,{life:1.8,s0:3,s1:.3,cs:['#ffbe29','#eb7400','#ffffff','#ff3a00'],dr:1,g:2});
     F.debris.burst(pos.x,pos.y,0,30,16,{life:2,s0:2,s1:4,op:.8,c:0x6a5f55,dr:1});
     setCap('Rocket exploded! Back to the pad','රොකට් පුපුරා ගියේය! නැවත වේදිකාවට',2.4);},
@@ -1403,7 +1403,7 @@ const Flight={
     this.px=clamp(this.px+this.vx*dt,-15,15);this.py=clamp(this.py+this.vy*dt,-9,9);
     F.holder.position.set(this.px,this.py,0);F.holder.rotation.set(this.vy*.025,0,-this.vx*.035);
     setFlame(F.rocket.fU,1.1+prog*.4);
-    if(this.inv>0){this.inv-=dt;F.holder.visible=Math.floor(this.inv*12)%2===0;}else F.holder.visible=true;
+    if(this.exploded){F.holder.visible=false;}else if(this.inv>0){this.inv-=dt;F.holder.visible=Math.floor(this.inv*12)%2===0;}else F.holder.visible=true;
     if(prog<.93){
       this.ta-=dt;if(this.ta<=0){this.ta=lerp(.55,.26,prog)*rnd(.7,1.3);this.spawn('rock');if(prog>.4&&Math.random()<.35)this.spawn('rock');}
       this.ts-=dt;if(this.ts<=0){this.ts=rnd(.3,.5);this.spawn(this.hull<3&&Math.random()<.07?'kit':'star');}
