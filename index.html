@@ -1235,7 +1235,7 @@ function setUI(){
   const aft=endMode==='after',over=endMode==='over';$('e-cont').hidden=true;$('e-again').hidden=false;$('end').classList.toggle('dark',aft||over);$('e-cont').textContent=T('Continue','ඉදිරියට');
   $('e-kick').textContent=over?T('Mission failed','ගමන අසාර්ථකයි'):aft?T('Signal lost','සංඥාව නැති විය'):T('Mission complete','ගමන සාර්ථකයි');
   $('e-title').textContent=over?T('Rocket lost','රොකට් නැති විය'):aft?T('Only silence','නිහඬතාවය පමණි'):T('Sri Lanka is on the Moon','ශ්‍රී ලංකාව සඳ මත');
-  $('e-sub').textContent=over?T('The rocket broke apart in the asteroid field.','රොකට් ග්‍රහක පටිය තුළ කැඩී විනාශ විය.'):aft?G.starsMissed>0?T('Earth exploded. You missed a star, so the flag stands alone on the Moon.','පෘථිවිය පිපිරී ගියේය. තරුවක් මග හැරුණු නිසා කොඩිය සඳ මත තනිව සිටී.'):T('Earth is gone. The flag still stands on the Moon.','පෘථිවිය නැත. කොඩිය තවමත් සඳ මත ඇත.'):T('You collected every star! The lion flag flies on the Moon and the whole island celebrates.','තරු සියල්ල එකතු කළා! සිංහ ධජය සඳ මත ලෙළදෙයි, මුළු දිවයිනම සතුටු වේ.');
+  $('e-sub').textContent=over?T('The rocket broke apart in the asteroid field.','රොකට් ග්‍රහක පටිය තුළ කැඩී විනාශ විය.'):aft?G.starsMissed>0?T('You didn\'t save Earth. The flag stands alone on the Moon.','ඔයා පෘථිවිය බේරා ගත්තේ නැහැ. කොඩිය සඳ මත තනිව සිටී.'):T('Earth is gone. The flag still stands on the Moon.','පෘථිවිය නැත. කොඩිය තවමත් සඳ මත ඇත.'):T('You collected every star! The lion flag flies on the Moon and the whole island celebrates.','තරු සියල්ල එකතු කළා! සිංහ ධජය සඳ මත ලෙළදෙයි, මුළු දිවයිනම සතුටු වේ.');
   const ld=over?'—':G.land==='pad'?T('Perfect','පරිපූර්ණ'):T('Good','හොඳයි');
   $('e-stats').textContent=T(`Score: ${G.score}  ·  Stars: ${G.starsGot}/${G.starsGot+G.starsMissed}  ·  Landing: ${ld}  ·  Mission time: ${fmtTime(G.time)}`,`ලකුණු: ${G.score}  ·  තරු: ${G.starsGot}/${G.starsGot+G.starsMissed}  ·  ගොඩබැසීම: ${ld}  ·  ගමන් කාලය: ${fmtTime(G.time)}`);
   $('e-again').textContent=over?T('Retry','නැවත උත්සාහ කරන්න'):T('Fly again','නැවත පියාසර කරන්න');
@@ -1274,6 +1274,35 @@ const Menu={
   }
 };
 
+/* launch backdrop: dusty plain and three hill layers on the west side; the far ridges sit in the haze, and the group drops out in space */
+const HILLS=(()=>{
+  const g=new THREE.Group();roots.launch.add(g);
+  const A0=Math.PI*.5,A1=Math.PI*1.5,N=72;
+  function ridge(R,base,amp,col,lift,seed){
+    const pos=[],cols=[],idx=[];
+    const c0=new THREE.Color(col),c1=new THREE.Color(col).lerp(new THREE.Color(0xffffff),lift);
+    for(let i=0;i<=N;i++){
+      const a=A0+(A1-A0)*i/N;
+      const h=base+amp*(.55*vnoise(a*4+seed*7,seed)+.3*vnoise(a*11+seed*3,seed+5)+.15*vnoise(a*27,seed*2));
+      const x=Math.cos(a)*R,z=Math.sin(a)*R;
+      pos.push(x,-30,z,x,h,z);
+      cols.push(c0.r,c0.g,c0.b,c1.r,c1.g,c1.b);
+    }
+    for(let i=0;i<N;i++){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2);}
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    geo.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));
+    geo.setIndex(idx);
+    g.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,fog:true})));
+  }
+  ridge(760,90,170,0x7f95ae,.6,1);
+  ridge(520,40,115,0x4d6c66,.35,2);
+  ridge(330,8,58,0x2d4a30,.15,3);
+  const plain=new THREE.Mesh(new THREE.RingGeometry(94,200,64,1,Math.PI*.5,Math.PI),new THREE.MeshStandardMaterial({color:0x6e6250,roughness:1}));
+  plain.rotation.x=-Math.PI/2;plain.position.y=.12;g.add(plain);
+  return{setK(k){g.visible=k<.97;}};
+})();
+
 /* hold-down clamps and umbilical cables for the launch pad, rebuilt each time the launch scene starts */
 function buildHoldAndCables(RK){
   if(L.clampGrp)roots.launch.remove(L.clampGrp);
@@ -1299,6 +1328,7 @@ function buildHoldAndCables(RK){
   const bp2=new V(cx+rad*.5,base+1.2,cz-rad*.8),gp2=new V(cx+anchorR*.8,1.1,cz-anchorR*.4);
   cable([bp2,new V((bp2.x+gp2.x)/2,1.4,(bp2.z+gp2.z)/2),gp2],.06);
 }
+
 
 /* =====================  LAUNCH  ===================== */
 const Launch={
@@ -1356,7 +1386,7 @@ const Launch={
       else{const off=this.sep?new V(9,-5,19):new V(16,-13,30),des=rp.clone().add(off);cam.position.lerp(des,1-Math.exp(-dt*2.5));cam.lookAt(rp.x,rp.y+3,rp.z);}
     }
     const k=clamp(this.alt/1300,0,1);
-    skyMat.color.setScalar(1-k*.97);starMat.opacity=smooth(.4,1,k);
+    HILLS.setK(k);skyMat.color.setScalar(1-k*.97);starMat.opacity=smooth(.4,1,k);
     scn.fog.color.set(0xf0c08a).multiplyScalar(1-k*.95);scn.fog.far=1100+this.alt*2;
     hemi.intensity=.7*(1-k*.6);
     hudT-=dt;if(hudT<=0){hudT=.1;
