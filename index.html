@@ -1373,11 +1373,15 @@ const Flight={
     sun.castShadow=false;sun.intensity=2.2;sun.color.set(0xffffff);hemi.intensity=.3;hemi.color.set(0x8899cc);hemi.groundColor.set(0x221a14);aimSun(0,0,0,[-80,50,30]);
     earthG.visible=false;moonBall.visible=true;moonBall.scale.setScalar(240);sunSprite.visible=true;sunSprite.position.set(-900,500,-1600);
     for(const o of F.objs)F.holder.parent.remove(o.m);F.objs=[];F.debris.clear();sparks.clear();
-    Object.assign(this,{dist:0,total:5400,px:0,py:0,vx:0,vy:0,hull:3,inv:0,ta:.8,ts:.4,done:false,dt2:0,warnT:0});
+    Object.assign(this,{dist:0,total:5400,px:0,py:0,vx:0,vy:0,hull:3,hits:0,exploded:false,expT:0,expDone:false,inv:0,ta:.8,ts:.4,done:false,dt2:0,warnT:0});
     F.holder.position.set(0,0,0);F.holder.visible=true;
     Music.lvl=0;Music.ph='';Music.set('flight');rumble(.12);
     setCap('Dodge the asteroids, collect the stars','ග්‍රහක මඟහරින්න, තරු එකතු කරන්න',3);
   },
+  explode(pos){this.exploded=true;this.expT=2.6;this.expDone=false;S.boom();shake=1.5;rumble(.6);
+    sparks.burst(pos.x,pos.y,0,120,30,{life:1.8,s0:3,s1:.3,cs:['#ffbe29','#eb7400','#ffffff','#ff3a00'],dr:1,g:2});
+    F.debris.burst(pos.x,pos.y,0,30,16,{life:2,s0:2,s1:4,op:.8,c:0x6a5f55,dr:1});
+    setCap('Rocket exploded! Back to the pad','රොකට් පුපුරා ගියේය! නැවත වේදිකාවට',2.4);},
   spawn(type){
     let m,r;const x=rnd(-15,15),y=rnd(-9,9);
     if(type==='rock'){r=rnd(1.4,3.8);m=new THREE.Mesh(ROCKS[(Math.random()*6)|0],rockMats[(Math.random()*3)|0]);m.scale.setScalar(r);}
@@ -1389,6 +1393,7 @@ const Flight={
     F.objs.push({m,type,r,spin:new V(rnd(-1.5,1.5),rnd(-1.5,1.5),rnd(-1,1))});
   },
   update(dt){
+    if(this.exploded){this.expT-=dt;F.holder.visible=false;if(this.expT<=0&&!this.expDone){this.expDone=true;fadeTo(Launch);}}
     const prog=clamp(this.dist/this.total,0,1),spd=70+prog*40;
     if(!this.done)this.dist+=spd*dt;
     Music.lvl=prog;
@@ -1408,11 +1413,11 @@ const Flight={
       const o=F.objs[i],m=o.m;m.position.z+=spd*dt;m.rotation.x+=o.spin.x*dt;m.rotation.y+=o.spin.y*dt+(o.type==='rock'?0:dt*2);
       const nz=clamp(m.position.z,-4,3),dx=m.position.x-hp.x,dy=m.position.y-hp.y,dz=m.position.z-nz,d=Math.sqrt(dx*dx+dy*dy+dz*dz);
       let gone=m.position.z>30;
-      if(!gone&&d<o.r*.85+1.1){
+      if(!gone&&!this.exploded&&d<o.r*.85+1.1){
         if(o.type==='star'){G.score++;S.star(G.score);sparks.burst(m.position.x,m.position.y,m.position.z,16,8,{life:.6,s0:1,s1:.1,c:'#ffbe29',dr:2});gone=true;}
         else if(o.type==='kit'){this.hull=Math.min(3,this.hull+1);S.repair();setCap('Hull repaired','යානය අලුත්වැඩියා විය',1.6);gone=true;}
         else if(this.inv<=0){
-          this.hull--;this.inv=1.5;S.hit();shake=.8;gone=true;
+          this.hull--;this.inv=1.5;S.hit();shake=.8;gone=true;this.hits++;if(this.hits>=2)this.explode(hp);
           F.debris.burst(m.position.x,m.position.y,m.position.z,18,10,{life:1.2,s0:1.5,s1:3,op:.7,c:0x8f8478,dr:1});
           sparks.burst(hp.x,hp.y,0,20,12,{life:.6,s0:1,s1:.1,cs:['#ff8a3a','#ffd070'],dr:2});
           if(this.hull<=0){this.hull=3;this.dist=Math.max(0,this.dist-650);S.repair();setCap('Emergency repair! You lost some distance','හදිසි අලුත්වැඩියාව! දුර ටිකක් අහිමි විය',2.4);}
