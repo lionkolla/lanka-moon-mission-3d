@@ -710,7 +710,7 @@ function showRoot(k){for(const n in roots)roots[n].visible=n===k;}
 const menuRocket=makeRocket(false);menuRocket.g.position.set(7,1.5,0);menuRocket.g.scale.setScalar(1.1);roots.menu.add(menuRocket.g);
 
 /* volumetric clouds for the launch sky: bounded height slab, weather-shaped density, sun-lit front-to-back march */
-const CLOUD_U={uCam:{value:new V()},uSun:{value:new V(70,90,50).normalize()},uTime:{value:0},uOn:{value:1},uBase:{value:44},uTop:{value:92},uCover:{value:.5},uDensity:{value:1.1},uWind:{value:new THREE.Vector2(.6,.2)}};
+const CLOUD_U={uCam:{value:new V()},uSun:{value:new V(70,90,50).normalize()},uTime:{value:0},uOn:{value:1},uBase:{value:44},uTop:{value:92},uCover:{value:.28},uDensity:{value:1.1},uWind:{value:new THREE.Vector2(.6,.2)}};
 const CLOUD_VS='varying vec3 vWp;void main(){vWp=(modelMatrix*vec4(position,1.0)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vWp,1.0);}';
 const CLOUD_FS=`uniform vec3 uCam;uniform vec3 uSun;uniform float uTime;uniform float uOn;uniform float uBase;uniform float uTop;uniform float uCover;uniform float uDensity;uniform vec2 uWind;varying vec3 vWp;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
