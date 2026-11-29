@@ -116,6 +116,7 @@ h1{
     </div>
     <button class="btn" id="m-start"></button>
     <button class="btn ghost" id="m-test">Test cutscene</button>
+    <div class="row" role="group" aria-label="Graphics quality"><button class="chip" data-g="low" aria-pressed="false">Low · අඩු</button><button class="chip" data-g="high" aria-pressed="true">High · ඉහළ</button></div>
     <p class="hint" id="m-hint"></p>
   </div>
   <div class="ui" id="end" hidden>
@@ -1195,11 +1196,20 @@ function setUI(){
   $('e-menu').textContent=T('Menu','මෙනුව');
   $('pb-act').textContent=T('ACT','ක්‍රියා');
 }
-document.querySelectorAll('.chip').forEach(c=>c.addEventListener('click',()=>{lang=c.dataset.l;setUI();}));
+document.querySelectorAll('.chip[data-l]').forEach(c=>c.addEventListener('click',()=>{lang=c.dataset.l;setUI();}));
 $('m-start').addEventListener('click',startGame);
 $('e-again').addEventListener('click',startGame);
 $('e-cont').addEventListener('click',()=>{hideUI();fadeTo(Cutscene);});
 $('m-test').addEventListener('click',()=>{initAudio();Surface.enter.call(Surface);hideUI();fadeTo(Cutscene);});
+let GFX=(()=>{try{return localStorage.getItem('lmm-gfx')||'high';}catch(e){return 'high';}})();
+function setGfx(q){GFX=q;try{localStorage.setItem('lmm-gfx',q);}catch(e){}
+  document.querySelectorAll('[data-g]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.g===q)));
+  R.setPixelRatio(q==='low'?.75:(window.innerWidth<800?1:Math.min(window.devicePixelRatio||1,1.5)));
+  R.shadowMap.enabled=q!=='low';
+  scn.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.needsUpdate=true);});
+  window.dispatchEvent(new Event('resize'));}
+document.querySelectorAll('[data-g]').forEach(b=>b.addEventListener('click',()=>{initAudio();setGfx(b.dataset.g);}));
+setGfx(GFX);
 $('e-menu').addEventListener('click',()=>{rumble(0);fadeTo(Menu);});
 
 function space(bg){sky.visible=false;scn.background.set(bg||0);starMat.opacity=1;stars.visible=true;}
