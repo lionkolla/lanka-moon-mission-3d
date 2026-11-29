@@ -709,6 +709,52 @@ function showRoot(k){for(const n in roots)roots[n].visible=n===k;}
 /* menu world */
 const menuRocket=makeRocket(false);menuRocket.g.position.set(7,1.5,0);menuRocket.g.scale.setScalar(1.1);roots.menu.add(menuRocket.g);
 
+/* volumetric clouds for the launch sky: bounded height slab, weather-shaped density, sun-lit front-to-back march */
+const CLOUD_U={uCam:{value:new V()},uSun:{value:new V(70,90,50).normalize()},uTime:{value:0},uOn:{value:1},uBase:{value:44},uTop:{value:92},uCover:{value:.5},uDensity:{value:1.1},uWind:{value:new THREE.Vector2(.6,.2)}};
+const CLOUD_VS='varying vec3 vWp;void main(){vWp=(modelMatrix*vec4(position,1.0)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vWp,1.0);}';
+const CLOUD_FS=`uniform vec3 uCam;uniform vec3 uSun;uniform float uTime;uniform float uOn;uniform float uBase;uniform float uTop;uniform float uCover;uniform float uDensity;uniform vec2 uWind;varying vec3 vWp;
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float vn(vec2 p){vec2 i=floor(p);vec2 f=fract(p);vec2 u=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),u.x),mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),u.x),u.y);}
+float fbm(vec2 p){float a=0.0;float w=0.5;for(int i=0;i<4;i++){a+=w*vn(p);p=p*2.03+vec2(1.7,9.2);w*=0.5;}return a;}
+float dens(vec3 p){
+  float h=(p.y-uBase)/(uTop-uBase);
+  float prof=smoothstep(0.0,0.15,h)*smoothstep(1.0,0.55,h);
+  vec2 q=p.xz*0.012+uWind*uTime;
+  float b=fbm(q);
+  float d=clamp((b-(1.0-uCover))*2.5,0.0,1.0)*prof;
+  if(d<=0.0)return 0.0;
+  float det=fbm(q*4.0+vec2(3.1,1.7));
+  d=clamp(d-det*0.35*(1.0-h),0.0,1.0);
+  return d*uDensity;
+}
+void main(){
+  if(uOn<0.5)discard;
+  vec3 dir=normalize(vWp-uCam);
+  if(abs(dir.y)<0.0001)discard;
+  float t0=(uBase-uCam.y)/dir.y;float t1=(uTop-uCam.y)/dir.y;
+  float tmin=max(0.0,min(t0,t1));float tmax=min(max(t0,t1),tmin+1400.0);
+  if(tmax<=tmin)discard;
+  float dt=(tmax-tmin)/20.0;
+  float T=1.0;vec3 col=vec3(0.0);
+  float mu=dot(dir,uSun);
+  float phase=0.55+0.45*pow(max(mu,0.0),6.0);
+  vec3 sunC=vec3(1.0,0.93,0.82);vec3 amb=vec3(0.55,0.62,0.74);
+  for(int i=0;i<20;i++){
+    float t=tmin+(float(i)+0.5)*dt;
+    vec3 p=uCam+dir*t;
+    float d=dens(p);
+    if(d>0.01){
+      float ld=dens(p+uSun*22.0);
+      float lit=exp(-ld*4.0);
+      vec3 L=sunC*lit*phase+amb*0.5;
+      float a=1.0-exp(-d*dt*0.06);
+      col+=T*a*L;
+      T*=1.0-a;
+      if(T<0.03)break;
+    }
+  }
+  gl_FragColor=vec4(col,1.0-T);
+}`;
 /* launch world: Hambantota pad by the sea */
 const L={};
 {
@@ -725,6 +771,8 @@ const L={};
   const outerWater=new THREE.Mesh(new THREE.RingGeometry(94,1400,96),std(0x1b5d86,.15,.3,{transparent:true,opacity:.92}));
   outerWater.rotation.x=-Math.PI/2;outerWater.position.y=.06;r.add(outerWater);
   const sand=mesh(new THREE.PlaneGeometry(18,2400),std(0xd9c38a,1));sand.rotation.x=-Math.PI/2;sand.position.set(80,.05,0);r.add(sand);
+  const cloudMat=new THREE.ShaderMaterial({uniforms:CLOUD_U,vertexShader:CLOUD_VS,fragmentShader:CLOUD_FS,side:THREE.BackSide,transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor});
+  const cloudDome=new THREE.Mesh(new THREE.SphereGeometry(900,32,16),cloudMat);cloudDome.renderOrder=-1;r.add(cloudDome);
   // weathered concrete with grid joints, cracks and stains
   const padTex=canvasTex(512,512,(g,w,h)=>{
     g.fillStyle='#8f8c84';g.fillRect(0,0,w,h);
@@ -745,16 +793,6 @@ const L={};
   const scorchTex=canvasTex(256,256,(g,w,h)=>{const gr=g.createRadialGradient(w/2,h/2,8,w/2,h/2,w/2);gr.addColorStop(0,'rgba(18,12,8,.95)');gr.addColorStop(.6,'rgba(45,26,12,.6)');gr.addColorStop(1,'rgba(45,26,12,0)');g.fillStyle=gr;g.fillRect(0,0,w,h);});
   const scorch=new THREE.Mesh(new THREE.PlaneGeometry(16,24),new THREE.MeshBasicMaterial({map:scorchTex,transparent:true,depthWrite:false}));
   scorch.rotation.x=-Math.PI/2;scorch.position.y=1.012;r.add(scorch);
-  // sodium-style lamps around the pad
-  for(const a of[Math.PI/4,3*Math.PI/4,5*Math.PI/4,7*Math.PI/4]){
-    const lx=Math.cos(a)*13.5,lz=Math.sin(a)*13.5;
-    r.add(mesh(new THREE.CylinderGeometry(.12,.16,7,8),M.steel,lx,3.5,lz));
-    const lamp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffc070,blending:ADD,transparent:true,depthWrite:false,fog:false}));
-    lamp.scale.set(4,4,1);lamp.position.set(lx,7.2,lz);r.add(lamp);
-  }
-  // spotlight on the rocket during the countdown
-  const padSpot=new THREE.SpotLight(0xffe6c0,1.6,120,Math.PI/6,.5,1);
-  padSpot.position.set(-22,46,22);padSpot.target.position.set(0,9,0);r.add(padSpot,padSpot.target);
   const tw=new THREE.Group();tw.position.set(-4.4,1,0);r.add(tw);
   for(const [x,z] of[[-1.4,-1.4],[1.4,-1.4],[-1.4,1.4],[1.4,1.4]])tw.add(box(.28,19,.28,M.maroon,x,9.5,z));
   for(let y=1.5;y<19;y+=2.4){tw.add(box(3.1,.18,.18,M.steel,0,y,-1.4),box(3.1,.18,.18,M.steel,0,y,1.4),box(.18,.18,3.1,M.steel,-1.4,y,0),box(.18,.18,3.1,M.steel,1.4,y,0));}
@@ -763,6 +801,14 @@ const L={};
   tw.add(cyl(.06,.06,4,M.steel,21.2));
   L.towerFlag=makeCloth(2.4,1.2);L.towerFlag.position.set(0,23.1,0);tw.add(L.towerFlag);
   L.arm=new THREE.Group();L.arm.position.set(1.4,13,0);L.arm.add(box(2.2,.5,.9,M.steel,1.1,0,0));tw.add(L.arm);
+  // lattice bracing, two service platforms with railings, and a ladder on the front face
+  for(let y=1.5;y<17;y+=2.4){tw.add(strut(new V(-1.4,y,-1.4),new V(1.4,y+2.4,-1.4),.07,M.steel),strut(new V(1.4,y,1.4),new V(-1.4,y+2.4,1.4),.07,M.steel));}
+  for(const y of[6.2,12.4]){
+    tw.add(box(4.4,.2,4.4,M.steel,0,y,0));
+    for(const s of[-1,1]){tw.add(box(4.4,.9,.08,M.steel,0,y+.55,s*2.2),box(.08,.9,4.4,M.steel,s*2.2,y+.55,0));}
+  }
+  for(let y=1.8;y<19;y+=.6)tw.add(box(.7,.06,.06,M.steel,0,y,1.75));
+  tw.add(box(.07,17.5,.07,M.steel,-.35,10.5,1.75),box(.07,17.5,.07,M.steel,.35,10.5,1.75));
   const palmTrunk=std(0x7a5a3a,.9),palmLeaf=std(0x2f7d32,.8,0,{side:THREE.DoubleSide});
   rs=21;const PALMS=[];
   // palm trees removed from the launch site
@@ -1228,6 +1274,32 @@ const Menu={
   }
 };
 
+/* hold-down clamps and umbilical cables for the launch pad, rebuilt each time the launch scene starts */
+function buildHoldAndCables(RK){
+  if(L.clampGrp)roots.launch.remove(L.clampGrp);
+  if(L.umbGrp)roots.launch.remove(L.umbGrp);
+  RK.g.updateMatrixWorld(true);
+  const bb=new THREE.Box3().setFromObject(RK.booster);
+  let cx=0,cz=0,rad=3,base=1.04,hgt=12;
+  if(!bb.isEmpty()){cx=(bb.min.x+bb.max.x)/2;cz=(bb.min.z+bb.max.z)/2;rad=Math.max(1.5,(bb.max.x-bb.min.x)/2);base=Math.max(1.04,bb.min.y);hgt=bb.max.y-bb.min.y;}
+  const cg=new THREE.Group();roots.launch.add(cg);L.clampGrp=cg;
+  const hy=base+Math.min(3,hgt*.12),hr=rad+.35,anchorR=Math.max(rad+3,9.2);
+  const hoop=new THREE.Mesh(new THREE.TorusGeometry(hr,.16,8,36),M.steel);hoop.rotation.x=Math.PI/2;hoop.position.set(cx,hy,cz);cg.add(hoop);
+  for(let i=0;i<4;i++){const a=i*Math.PI/2+Math.PI/4,ca=Math.cos(a),sa=Math.sin(a);
+    cg.add(strut(new V(cx+ca*anchorR,1.1,cz+sa*anchorR),new V(cx+ca*hr,hy,cz+sa*hr),.2,M.steel));
+    cg.add(mesh(new THREE.BoxGeometry(.7,.5,.7),M.dark,cx+ca*hr,hy,cz+sa*hr));}
+  const ug=new THREE.Group();roots.launch.add(ug);L.umbGrp=ug;
+  const cm=new THREE.MeshStandardMaterial({color:0x1d1d22,roughness:.7});
+  const cable=(pts,r)=>{const c=new THREE.CatmullRomCurve3(pts);const m=new THREE.Mesh(new THREE.TubeGeometry(c,24,r,6,false),cm);m.castShadow=true;ug.add(m);};
+  const tip=new V();L.arm.getWorldPosition(tip);tip.x+=2.2;
+  const rp=new V(cx-rad*.9,base+hgt*.5,cz);
+  cable([tip,new V((tip.x+rp.x)/2,(tip.y+rp.y)/2-1.4,cz),rp],.07);
+  const gp=new V(cx-anchorR*.8,1.1,cz+anchorR*.45),bp=new V(cx-rad*.7,base+1.6,cz+rad*.7);
+  cable([gp,new V((gp.x+bp.x)/2,Math.min(gp.y,bp.y)+.6,(gp.z+bp.z)/2),bp],.09);
+  const bp2=new V(cx+rad*.5,base+1.2,cz-rad*.8),gp2=new V(cx+anchorR*.8,1.1,cz-anchorR*.4);
+  cable([bp2,new V((bp2.x+gp2.x)/2,1.4,(bp2.z+gp2.z)/2),gp2],.06);
+}
+
 /* =====================  LAUNCH  ===================== */
 const Launch={
   enter(){
@@ -1235,7 +1307,7 @@ const Launch={
     scn.fog=new THREE.Fog(0xf0c08a,200,1100);
     sun.castShadow=true;sun.intensity=2.1;sun.color.set(0xffe2b8);hemi.color.set(0xbcd4ff);hemi.groundColor.set(0x4a5530);hemi.intensity=.7;aimSun(0,0,0,[70,90,50]);
     const RK=L.rocket;RK.g.add(RK.booster);RK.booster.position.set(0,0,0);RK.booster.rotation.set(0,0,0);RK.booster.visible=true;
-    RK.g.position.set(0,9.05,0);RK.g.rotation.set(0,0,0);setFlame(RK.fB,0);setFlame(RK.fU,0);
+    RK.g.position.set(0,9.05,0);RK.g.rotation.set(0,0,0);setFlame(RK.fB,0);setFlame(RK.fU,0);buildHoldAndCables(RK);
     L.arm.rotation.y=0;L.smoke.clear();sparks.clear();if(!RK.hl){RK.hl=new THREE.PointLight(0xff7a1a,0,22);RK.hl.position.set(0,1.2,0);RK.upper.add(RK.hl);}RK.hl.intensity=0;
     Object.assign(this,{t:0,alt:0,vel:0,lift:false,lt:0,done:false,cnt:-1,ready:false,sep:false,st:0,bv:new V(),bs:new V()});
     G.running=true;hideUI();rumble(0);hiss(0);Music.lvl=0;Music.set('launch');
@@ -1248,6 +1320,7 @@ const Launch={
     BIRDS.update(dt);
     const pr=consumeAct();if(pr&&this.lift&&t>1.5)this.finish();
     waveCloth(L.towerFlag,clock,.15);
+    CLOUD_U.uCam.value.copy(cam.position);CLOUD_U.uTime.value=clock;CLOUD_U.uOn.value=GFX!=='low'?1:0;
     L.light.visible=((clock*2)|0)%2===0;
     L.smoke.update(dt);sparks.update(dt);
     if(!this.lift){
@@ -1256,8 +1329,10 @@ const Launch={
       Music.lvl=clamp((t-2)/5,0,1);
       if(t>4.6)L.arm.rotation.y=-smooth(4.6,6,t)*1.3;
       if(t>2.5&&Math.random()<.35)L.smoke.emit(rnd(-1,1),rnd(3,8),1.2,rnd(1,3),rnd(-.2,.6),rnd(-1,1),{life:2.2,s0:1,s1:4,op:.5,c:0xffffff,dr:.6});
+      {const k2=clamp((t-1.5)/4,0,1);hiss(k2*.3);
+        if(t>1.5)for(let i=0;i<Math.round(1+k2*4);i++)L.smoke.emit(rnd(-2.4,2.4),1.3,rnd(-6.5,6.5),rnd(-.6,.6),rnd(2,4),rnd(-.6,.6),{life:rnd(3,5),s0:2,s1:rnd(8,12),op:.5*(.4+k2*.6),c:0xffffff,c1:0xe8ecef,dr:.35});}
       if(t>=7&&!this.ready){this.ready=true;showCount(0);setCap('Press Space (or tap) to launch','ආරම්භ කිරීමට Space ඔබන්න (හෝ තට්ටු කරන්න)',999);}
-      if(this.ready&&pr){this.lift=true;BIRDS.go();S.liftoff();Music.ph='burn';Music.now(liftHit);rumble(.6);shake=1;setCap('Liftoff!','ගුවන්ගත විය!',2.2);}
+      if(this.ready&&pr){this.lift=true;hiss(0);L.clampGrp.visible=false;L.umbGrp.visible=false;BIRDS.go();S.liftoff();Music.ph='burn';Music.now(liftHit);rumble(.6);shake=1;setCap('Liftoff!','ගුවන්ගත විය!',2.2);}
       const a=.7+t*.07,r=58-t*3;cam.position.set(Math.sin(a)*r,6+t*.9,Math.cos(a)*r);cam.lookAt(0,10,0);
     }else{
       this.lt+=dt;
