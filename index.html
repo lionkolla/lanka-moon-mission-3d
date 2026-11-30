@@ -118,6 +118,7 @@ h1{
     <button class="btn ghost" id="m-test">Test cutscene</button>
     <div class="row" role="group" aria-label="Graphics quality"><button class="chip" data-g="low" aria-pressed="false">Low · අඩු</button><button class="chip" data-g="high" aria-pressed="true">High · ඉහළ</button></div>
     <p class="hint" id="m-hint"></p>
+    <p class="hint" style="margin-top:14px;opacity:.6;font-size:12px;letter-spacing:.08em">Game by LioNKoLLA</p>
   </div>
   <div class="ui" id="end" hidden>
     <p class="kicker" id="e-kick"></p>
@@ -627,15 +628,42 @@ function mesh(geo,mat,x,y,z){const m=new THREE.Mesh(geo,mat);m.position.set(x||0
 const cyl=(rt,rb,h,mat,y,seg)=>mesh(new THREE.CylinderGeometry(rt,rb,h,seg||24),mat,0,y);
 const box=(w,h,d,mat,x,y,z)=>mesh(new THREE.BoxGeometry(w,h,d),mat,x,y,z);
 function strut(a,b,r,mat){const d=new V().subVectors(b,a),m=mesh(new THREE.CylinderGeometry(r,r,d.length(),8),mat);m.position.copy(a).addScaledVector(d,.5);m.quaternion.setFromUnitVectors(new V(0,1,0),d.normalize());return m;}
-const flameMat=c=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.85,blending:ADD,depthWrite:false,toneMapped:false});
+/* procedural fire: animated 3D-noise flame shaded with a blackbody ramp (dark red -> orange -> yellow -> white core) */
+const flameTex=canvasTex(32,256,(g,w,h)=>{const gr=g.createLinearGradient(0,h,0,0);gr.addColorStop(0,'rgba(255,245,200,1)');gr.addColorStop(.3,'rgba(255,190,60,1)');gr.addColorStop(.6,'rgba(255,90,20,.85)');gr.addColorStop(.85,'rgba(170,30,5,.35)');gr.addColorStop(1,'rgba(90,10,0,0)');g.fillStyle=gr;g.fillRect(0,0,w,h);});
+const flameMat=(c,op)=>{const m=new THREE.MeshBasicMaterial({color:c,map:flameTex,transparent:true,opacity:op,blending:THREE.NormalBlending,depthWrite:false,side:THREE.DoubleSide,toneMapped:false});m.userData.base=op;return m;};
+const FIRE_T={value:0};
+const FIRE_GLSL=`
+float fh(vec3 p){p=fract(p*0.3183099+vec3(0.1,0.2,0.3));p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float fn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
+  return mix(mix(mix(fh(i),fh(i+vec3(1.0,0.0,0.0)),f.x),mix(fh(i+vec3(0.0,1.0,0.0)),fh(i+vec3(1.0,1.0,0.0)),f.x),f.y),
+             mix(mix(fh(i+vec3(0.0,0.0,1.0)),fh(i+vec3(1.0,0.0,1.0)),f.x),mix(fh(i+vec3(0.0,1.0,1.0)),fh(i+vec3(1.0,1.0,1.0)),f.x),f.y),f.z);}
+vec3 fireCol(float h){
+  h=clamp(h,0.0,1.0);
+  vec3 a=vec3(0.45,0.07,0.02),b=vec3(1.0,0.42,0.08),c=vec3(1.0,0.82,0.35),d=vec3(1.0,0.97,0.86);
+  return h<0.35?mix(a,b,h/0.35):(h<0.7?mix(b,c,(h-0.35)/0.35):mix(c,d,(h-0.7)/0.3));
+}`;
+const FIRE_VS='varying vec3 vP;varying vec2 vUv;void main(){vP=position;vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}';
+const FIRE_FS=FIRE_GLSL+`
+uniform float uTime;uniform float uOpacity;varying vec3 vP;varying vec2 vUv;
+void main(){
+  float f=vUv.y;
+  vec3 q=vP*vec3(1.1,0.6,1.1)+vec3(0.0,uTime*2.4,0.0);
+  float n=fn(q*1.6)*0.6+fn(q*3.9+vec3(3.1,0.0,1.7))*0.4;
+  float heat=(1.0-f)*0.95+(n-0.5)*0.9-f*0.3;
+  float a=smoothstep(0.12,0.45,heat)*(1.0-f*0.7)*uOpacity;
+  gl_FragColor=vec4(fireCol(heat),a);
+}`;
+const FIRE_O=new THREE.ShaderMaterial({uniforms:{uTime:FIRE_T,uOpacity:{value:1}},vertexShader:FIRE_VS,fragmentShader:FIRE_FS,transparent:true,depthWrite:false,blending:ADD,side:THREE.DoubleSide});
+const FIRE_I=new THREE.ShaderMaterial({uniforms:{uTime:FIRE_T,uOpacity:{value:.6}},vertexShader:FIRE_VS,fragmentShader:FIRE_FS,transparent:true,depthWrite:false,blending:ADD,side:THREE.DoubleSide});
 function makeFlame(len,rad){
   const g=new THREE.Group();
-  const o=new THREE.Mesh(new THREE.ConeGeometry(rad,len,16,1,true),flameMat(0xff7a1a));o.rotation.x=Math.PI;o.position.y=-len/2;
-  const i=new THREE.Mesh(new THREE.ConeGeometry(rad*.55,len*.6,12,1,true),flameMat(0xfff0b0));i.rotation.x=Math.PI;i.position.y=-len*.3;
-  const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffa040,blending:ADD,transparent:true,depthWrite:false,fog:false}));gl.scale.set(rad*7,rad*7,1);gl.position.y=-rad;
-  g.add(o,i,gl);g.visible=false;return g;
+  const o=new THREE.Mesh(new THREE.ConeGeometry(rad,len,16,1,true),flameMat(0xffffff,.85));o.rotation.x=Math.PI;o.position.y=-len/2;
+  const d=new THREE.Mesh(new THREE.ConeGeometry(rad*1.08,len*.95,16,1,true),flameMat(0x9a2a08,.35));d.rotation.x=Math.PI;d.position.y=-len*.47;
+  const i=new THREE.Mesh(new THREE.ConeGeometry(rad*.55,len*.6,12,1,true),flameMat(0xffd070,.8));i.rotation.x=Math.PI;i.position.y=-len*.3;
+  const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xff6a1a,blending:ADD,transparent:true,depthWrite:false,fog:false}));gl.scale.set(rad*7,rad*7,1);gl.position.y=-rad;
+  g.add(d,o,i,gl);g.userData.mats=[d.material,o.material,i.material];g.visible=false;return g;
 }
-function setFlame(f,k){f.visible=k>.02;if(f.visible)f.scale.set(.85+Math.random()*.25,k*(.85+Math.random()*.3),.85+Math.random()*.25);}
+function setFlame(f,k){f.visible=k>.02;if(f.visible){f.scale.set(.85+Math.random()*.25,k*(.85+Math.random()*.3),.85+Math.random()*.25);const fl=.75+Math.random()*.5;for(const m of f.userData.mats||[])m.opacity=m.userData.base*fl;}}
 const ROCKETS=[];let ROCKET_MODEL=null;
 function applyRocket(rk){
   const R=ROCKET_MODEL,legs=rk.legs,S=15;
@@ -708,6 +736,7 @@ function showRoot(k){for(const n in roots)roots[n].visible=n===k;}
 
 /* menu world */
 const menuRocket=makeRocket(false);menuRocket.g.position.set(7,1.5,0);menuRocket.g.scale.setScalar(1.1);roots.menu.add(menuRocket.g);
+const menuSmoke=new Puffs(roots.menu,70,puffTex,false);
 
 /* volumetric clouds for the launch sky: bounded height slab, weather-shaped density, sun-lit front-to-back march */
 const CLOUD_U={uCam:{value:new V()},uSun:{value:new V(70,90,50).normalize()},uTime:{value:0},uOn:{value:1},uBase:{value:44},uTop:{value:92},uCover:{value:.28},uDensity:{value:1.1},uWind:{value:new THREE.Vector2(.6,.2)}};
@@ -1077,6 +1106,19 @@ const F={objs:[]};
   F.debris=new Puffs(r,120,puffTex,false);
   F.starGeo=new THREE.OctahedronGeometry(.9,0);F.starMat=std(0xffbe29,.3,.6,{emissive:0xffa000,emissiveIntensity:.7});
   F.kitMat=std(0x00a693,.5,.2,{emissive:0x006b5e,emissiveIntensity:.5});
+  // flight exhaust: the ship is seen end-on from behind, so the cone reads as a ring; use a soft camera-facing fire blob instead
+  const BB_FS=FIRE_GLSL+`
+uniform float uTime;uniform float uOpacity;varying vec2 vUv;
+void main(){
+  vec2 p=vUv*2.0-1.0;
+  float r=length(p*vec2(1.0,1.4));
+  float n=fn(vec3(p*2.2,uTime*3.0))*0.6+fn(vec3(p*5.0,uTime*6.0))*0.4;
+  float heat=(1.0-r)*1.1+(n-0.5)*0.7;
+  float a=smoothstep(0.1,0.6,heat)*uOpacity;
+  gl_FragColor=vec4(fireCol(heat)*1.4,a);
+}`;
+  F.exhaust=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.ShaderMaterial({uniforms:{uTime:FIRE_T,uOpacity:{value:1}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:BB_FS,transparent:true,depthWrite:false,blending:ADD}));
+  F.exhaust.visible=false;r.add(F.exhaust);
 }
 
 /* moon world: terrain, pad, lander, astronaut */
@@ -1269,7 +1311,12 @@ const Menu={
     cam.position.set(0,0,30);cam.lookAt(0,0,0);setFlame(menuRocket.fB,0);},
   update(dt){
     const g=menuRocket.g;g.rotation.set(Math.sin(clock*.4)*.08,clock*.35,-.5+Math.sin(clock*.6)*.04);g.position.y=1.5+Math.sin(clock*1.3)*.6;
-    setFlame(menuRocket.fB,.7);earthG.userData.e.rotation.y+=dt*.05;earthG.userData.cl.rotation.y+=dt*.065;
+    setFlame(menuRocket.fB,.7);
+    // soft grey exhaust smoke trailing from the engine
+    const ex=new V();menuRocket.fB.getWorldPosition(ex);
+    for(let i=0;i<2;i++)menuSmoke.emit(ex.x+rnd(-.3,.3),ex.y,ex.z+rnd(-.3,.3),rnd(-.4,.4),-rnd(1.5,3),rnd(-.4,.4),{life:rnd(1.6,2.6),s0:.8,s1:rnd(3,4.5),op:.45,c:0xd8d4cc,c1:0x8a8680,dr:.4});
+    menuSmoke.update(dt);
+    earthG.userData.e.rotation.y+=dt*.05;earthG.userData.cl.rotation.y+=dt*.065;
     cam.position.set(Math.sin(clock*.15)*2,Math.cos(clock*.12),30);cam.lookAt(0,0,0);
   }
 };
@@ -1460,6 +1507,7 @@ const Flight={
     const dp=F.dust.geometry.attributes.position;for(let i=0;i<dp.count;i++){let z=dp.getZ(i)+spd*1.4*dt;if(z>20)z-=320;dp.setZ(i,z);}dp.needsUpdate=true;
     moonBall.position.set(60,30,-2900+prog*2000);moonBall.rotation.y+=dt*.02;
     cam.position.set(this.px*.55,this.py*.55+4.2,17);cam.lookAt(this.px*.75,this.py*.75+.5,-25);
+    
     if(prog>=1&&!this.done){this.done=true;this.dt2=0;S.arrive();setCap('The Moon is ahead. Prepare to land','සඳ ඉදිරියෙන්. ගොඩබැසීමට සූදානම් වන්න',2.4);}
     if(this.done){this.dt2+=dt;if(this.dt2>2.2)fadeTo(Landing);}
     hudT-=dt;if(hudT<=0){hudT=.1;
@@ -1592,6 +1640,7 @@ const Surface={
       if(t>.8&&!this.unf){this.unf=true;S.unfurl();}
       const u=smooth(.8,2,t);MN.cloth.scale.x=Math.max(.001,u);MN.rod.scale.x=Math.max(.001,u);
       waveCloth(MN.cloth,clock,.09*(1-u*.5));
+      if(t>2.6&&this.state==='plant'&&G.starsMissed>0){this.state='cut';G.running=false;Music.ph='';hideUI();fadeTo(Cutscene);}
       if(t>2.6&&this.state==='plant'){this.state='finale';Music.ph='';Music.set('finale');S.chime();G.score+=5;
         setCap('The lion flag flies on the Moon!','සිංහ ධජය සඳ මත ලෙළදෙයි!',3.5);
         this.ang=Math.atan2(cam.position.x-fp.x,cam.position.z-fp.z);hud('');}
@@ -1725,6 +1774,20 @@ const fx2=$('fx2');
   CUT.hide=()=>{_h();CUT.crk.clear();CUT.halo.visible=false;CUT.ring3.visible=false;CUT.light.intensity=0;CUT.refl.visible=false;for(const s of CUT.sats)s.g.visible=false;};
   CUT.hide();
 }
+/* fireball for the asteroid strike and Earth's breakup */
+const FB_VS='varying vec3 vP;varying vec3 vN;varying vec3 vV;void main(){vP=position;vN=normalize(normalMatrix*normal);vec4 mv=modelViewMatrix*vec4(position,1.0);vV=-mv.xyz;gl_Position=projectionMatrix*mv;}';
+const FB_FS=FIRE_GLSL+`
+uniform float uTime;uniform float uOpacity;varying vec3 vP;varying vec3 vN;varying vec3 vV;
+void main(){
+  vec3 p=normalize(vP);
+  float n=fn(p*2.2+vec3(0.0,-uTime*0.9,0.0))*0.6+fn(p*5.0+vec3(0.0,-uTime*1.9,0.0))*0.4;
+  float facing=clamp(dot(normalize(vN),normalize(vV)),0.0,1.0);
+  float heat=facing*0.95+(n-0.5)*0.8;
+  float a=smoothstep(0.18,0.6,heat)*uOpacity;
+  gl_FragColor=vec4(fireCol(heat),a);
+}`;
+CUT.fireball=new THREE.Mesh(new THREE.SphereGeometry(1,40,24),new THREE.ShaderMaterial({uniforms:{uTime:FIRE_T,uOpacity:{value:.9}},vertexShader:FB_VS,fragmentShader:FB_FS,transparent:true,depthWrite:false,blending:ADD,side:THREE.DoubleSide}));
+CUT.fireball.visible=false;roots.moon.add(CUT.fireball);
 const Cutscene={
   enter(){
     moonEnv();hiss(0);G.running=false;rumble(.12);
