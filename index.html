@@ -130,10 +130,17 @@ h1{
       <button class="chip" data-l="si" aria-pressed="false">සිංහල</button>
     </div>
     <button class="btn" id="m-start"></button>
-    <button class="btn ghost" id="m-test">Test cutscene</button>
-    <div class="row" role="group" aria-label="Graphics quality"><button class="chip" data-g="low" aria-pressed="false">Low · අඩු</button><button class="chip" data-g="high" aria-pressed="true">High · ඉහළ</button></div>
+    <button class="btn ghost" id="m-opt"></button>
     <p class="hint" id="m-hint"></p>
     <p class="hint" style="margin-top:14px;opacity:.6;font-size:12px;letter-spacing:.08em">Game by LioNKoLLA</p>
+  </div>
+  <div class="ui" id="opts" hidden>
+    <p class="kicker" id="o-kick"></p>
+    <h1 id="o-title"></h1>
+    <p class="sub" id="o-gfx-l"></p>
+    <div class="row" role="group" aria-label="Graphics quality"><button class="chip" data-g="low" aria-pressed="false">Low · අඩු</button><button class="chip" data-g="high" aria-pressed="true">High · ඉහළ</button></div>
+    <p class="hint" id="o-gfx-h"></p>
+    <button class="btn ghost" id="o-back"></button>
   </div>
   <div class="ui" id="end" hidden>
     <p class="kicker" id="e-kick"></p>
@@ -1276,7 +1283,7 @@ let scene=null,fade=0,fdir=0,fnext=null;
 function fadeTo(n){if(fdir===1)return;fnext=n;fdir=1;}
 function setScene(n){scene=n;pressEdge=false;capT=0;showCount(0);hud('');n.enter();}
 let endMode='win';
-function showUI(w){$('menu').hidden=w!=='menu';$('end').hidden=w!=='end';setUI();}
+function showUI(w){$('menu').hidden=w!=='menu';$('end').hidden=w!=='end';$('opts').hidden=true;setUI();}
 function hideUI(){$('menu').hidden=true;$('end').hidden=true;}
 function startGame(){initAudio();G.score=0;G.time=0;G.land='';hideUI();fadeTo(Launch);}
 function fmtTime(s){const m=Math.floor(s/60),x=Math.floor(s%60);return m+':'+String(x).padStart(2,'0');}
@@ -1298,16 +1305,23 @@ function setUI(){
   $('e-again').textContent=over?T('Retry','නැවත උත්සාහ කරන්න'):T('Fly again','නැවත පියාසර කරන්න');
   $('e-menu').textContent=T('Menu','මෙනුව');
   $('pb-act').textContent=T('ACT','ක්‍රියා');
+  $('m-opt').textContent=T('Options','විකල්ප');
+  $('o-kick').textContent=T('Settings','සැකසුම්');
+  $('o-title').textContent=T('Options','විකල්ප');
+  $('o-gfx-l').textContent=T('Graphics','ග්‍රැෆික්ස්');
+  $('o-gfx-h').textContent=T('Low is lighter for slower devices and turns off clouds and shadows.','අඩු මට්ටම මන්දගාමී උපාංග සඳහා සැහැල්ලුයි; වලාකුළු සහ සෙවනැලි ඉවත් කරයි.');
+  $('o-back').textContent=T('Back','ආපසු');
 }
 document.querySelectorAll('.chip[data-l]').forEach(c=>c.addEventListener('click',()=>{lang=c.dataset.l;setUI();}));
 $('m-start').addEventListener('click',startGame);
-document.querySelectorAll('#menu .btn,#menu .chip').forEach(b=>{
+document.querySelectorAll('#menu .btn,#menu .chip,#opts .btn,#opts .chip').forEach(b=>{
   b.addEventListener('mouseenter',()=>{if(sx()){const t=ac.currentTime;voice({out:SO,f:1000,t,d:.025,type:'square',vol:.035,lp:2600,r:.04});}});
   b.addEventListener('click',()=>S.click());
 });
+$('m-opt').addEventListener('click',()=>{initAudio();$('menu').hidden=true;$('opts').hidden=false;setUI();});
+$('o-back').addEventListener('click',()=>showUI('menu'));
 $('e-again').addEventListener('click',startGame);
 $('e-cont').addEventListener('click',()=>{hideUI();fadeTo(Cutscene);});
-$('m-test').addEventListener('click',()=>{initAudio();Surface.enter.call(Surface);hideUI();fadeTo(Cutscene);});
 let GFX=(()=>{try{return localStorage.getItem('lmm-gfx')||'high';}catch(e){return 'high';}})();
 function setGfx(q){GFX=q;try{localStorage.setItem('lmm-gfx',q);}catch(e){}
   document.querySelectorAll('[data-g]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.g===q)));
