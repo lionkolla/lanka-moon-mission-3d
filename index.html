@@ -120,6 +120,10 @@ h1{
     <button class="aud" id="mus" aria-label="Music" aria-pressed="true" title="Music">♪</button>
     <button class="aud" id="fx" aria-label="Sound effects" aria-pressed="true" title="Sound effects">FX</button>
   </div>
+  <div class="ui" id="loading" style="background:#05060f;z-index:20">
+    <p class="kicker">Loading · පූරණය වෙමින්</p>
+    <div class="bar" style="width:min(60%,280px)"><i id="ld-bar" style="width:0%"></i></div>
+  </div>
   <div class="ui" id="menu">
     <p class="credit">Game By LioNKoLLA</p>
     <p class="kicker" id="m-kick"></p>
@@ -170,6 +174,11 @@ h1{
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
+const LD={n:0,total:0,hid:false};
+function ldUpdate(){const el=document.getElementById('loading');if(!el)return;const pct=LD.total?Math.round((LD.total-LD.n)/LD.total*100):0;const b=document.getElementById('ld-bar');if(b)b.style.width=pct+'%';if(!LD.hid&&LD.total>0&&LD.n===0){LD.hid=true;setTimeout(()=>{el.hidden=true;},350);}}
+setTimeout(()=>{const el=document.getElementById('loading');if(el)el.hidden=true;},15000);
+const _fetch=window.fetch.bind(window);
+window.fetch=(input,init)=>{const u=String(input&&input.url?input.url:input);if(!u.includes('/_blob/'))return _fetch(input,init);LD.n++;LD.total++;ldUpdate();return _fetch(input,init).then(r=>{const ab=r.arrayBuffer.bind(r);r.arrayBuffer=()=>ab().then(b=>{LD.n--;ldUpdate();return b;},e=>{LD.n--;ldUpdate();throw e;});return r;},e=>{LD.n--;ldUpdate();throw e;});};
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id);
@@ -454,6 +463,15 @@ TRACKS.finale={bpm:104,trim:1.5,step(s,t,spb,o,M){
     if(s>=64){const h=FN_HOOK[s&63];if(h)brass(o,h[0],t,h[1]*spb,.042);}
   }
   if(b%2===0&&Math.random()<.65)nv(o,ch[(Math.random()*ch.length)|0]+24,t,.02,{type:'sine',r:1.4,vol:.026,wet:1.3});
+}};
+TRACKS.victory={bpm:112,trim:1.5,step(s,t,spb,o,M){
+  const ch=FN_CH[(s>>4)&3],b=s&15;
+  if(b===0){for(const m of ch)nv(o,m,t,16*spb,{a:.2,r:.6,type:'triangle',vol:.05,lp:2200,wet:.8});nv(o,ch[0]-12,t,16*spb,{a:.01,r:.3,type:'sawtooth',vol:.07,lp:320});}
+  if(s===0){for(const [st,m,l] of FN_FAN)brass(o,m,t+st*spb,l*spb,.06);tim(o,t,.4);}
+  if(b%4===0&&s>0)tim(o,t,b===0?.25:.14);
+  if(s>=32&&b%4===2)snare(o,t,.09);
+  if(s>=64){const h=FN_HOOK[s&63];if(h)brass(o,h[0],t,h[1]*spb,.05);}
+  if(b%2===0&&Math.random()<.7)nv(o,ch[(Math.random()*ch.length)|0]+24,t,.02,{type:'sine',r:1.4,vol:.03,wet:1.3});
 }};
 TRACKS.cut={bpm:52,step(s,t,spb,o,M){
   if(M.ph==='silent'){if(s%48===0)nv(o,33,t,40*spb,{a:4,r:4,type:'sine',vol:.05,wet:1});return;}
@@ -1486,7 +1504,7 @@ const Flight={
     sun.castShadow=false;sun.intensity=2.2;sun.color.set(0xffffff);hemi.intensity=.3;hemi.color.set(0x8899cc);hemi.groundColor.set(0x221a14);aimSun(0,0,0,[-80,50,30]);
     earthG.visible=false;moonBall.visible=true;moonBall.scale.setScalar(240);sunSprite.visible=true;sunSprite.position.set(-900,500,-1600);
     for(const o of F.objs)F.holder.parent.remove(o.m);F.objs=[];F.debris.clear();sparks.clear();
-    Object.assign(this,{dist:0,total:5400,px:0,py:0,vx:0,vy:0,hull:3,hits:0,exploded:false,expT:0,expDone:false,inv:0,ta:.8,ts:.4,done:false,dt2:0,warnT:0});
+    Object.assign(this,{dist:0,total:5400,px:0,py:0,vx:0,vy:0,hull:3,shield:0,hits:0,exploded:false,expT:0,expDone:false,inv:0,ta:.8,ts:.4,done:false,dt2:0,warnT:0});
     G.starsGot=0;G.starsMissed=0;F.holder.position.set(0,0,0);F.holder.visible=true;
     Music.lvl=0;Music.ph='';Music.set('flight');rumble(.12);
     setCap('Dodge the asteroids, collect the stars','ග්‍රහක මඟහරින්න, තරු එකතු කරන්න',3);
@@ -1519,7 +1537,7 @@ const Flight={
     if(this.exploded){F.holder.visible=false;}else if(this.inv>0){this.inv-=dt;F.holder.visible=Math.floor(this.inv*12)%2===0;}else F.holder.visible=true;
     if(prog<.93){
       this.ta-=dt;if(this.ta<=0){this.ta=lerp(.55,.26,prog)*rnd(.7,1.3);this.spawn('rock');if(prog>.4&&Math.random()<.35)this.spawn('rock');}
-      this.ts-=dt;if(this.ts<=0){this.ts=rnd(.3,.5);this.spawn(this.hull<3&&Math.random()<.07?'kit':'star');}
+      this.ts-=dt;if(this.ts<=0){this.ts=rnd(.3,.5);this.spawn(!this.shield&&Math.random()<.07?'kit':'star');}
     }else Music.ph='arrive';
     const hp=new V(this.px,this.py,0);
     for(let i=F.objs.length-1;i>=0;i--){
@@ -1528,13 +1546,13 @@ const Flight={
       let gone=m.position.z>30;if(gone&&o.type==='star')G.starsMissed++;
       if(!gone&&!this.exploded&&d<o.r*.85+1.1){
         if(o.type==='star'){G.score++;G.starsGot++;S.star(G.score);sparks.burst(m.position.x,m.position.y,m.position.z,16,8,{life:.6,s0:1,s1:.1,c:'#ffbe29',dr:2});gone=true;}
-        else if(o.type==='kit'){this.hull=Math.min(3,this.hull+1);S.repair();setCap('Hull repaired','යානය අලුත්වැඩියා විය',1.6);gone=true;}
+        else if(o.type==='kit'){this.shield=1;S.repair();setCap('Shield ready! One hit will be absorbed','ආරක්ෂාව සූදානම්! එක පහරක් වළක්වයි',2);gone=true;}
         else if(this.inv<=0){
-          this.hull--;this.inv=1.5;S.hit();shake=.8;gone=true;this.hits++;if(this.hits>=1)this.explode(hp);
+          gone=true;this.inv=1.5;S.hit();shake=.8;
           F.debris.burst(m.position.x,m.position.y,m.position.z,18,10,{life:1.2,s0:1.5,s1:3,op:.7,c:0x8f8478,dr:1});
           sparks.burst(hp.x,hp.y,0,20,12,{life:.6,s0:1,s1:.1,cs:['#ff8a3a','#ffd070'],dr:2});
-          if(this.hull<=0){this.hull=3;this.dist=Math.max(0,this.dist-650);S.repair();setCap('Emergency repair! You lost some distance','හදිසි අලුත්වැඩියාව! දුර ටිකක් අහිමි විය',2.4);}
-          else setCap('Hull hit!','යානයට පහර!',1.2);
+          if(this.shield){this.shield=0;setCap('Shield absorbed the hit!','ආරක්ෂාව පහර වළක්වා ගත්තේය!',1.6);}
+          else{this.hits++;this.explode(hp);}
         }
       }
       if(gone){roots.flight.remove(m);F.objs.splice(i,1);}
@@ -1547,7 +1565,7 @@ const Flight={
     if(prog>=1&&!this.done){this.done=true;this.dt2=0;S.arrive();setCap('The Moon is ahead. Prepare to land','සඳ ඉදිරියෙන්. ගොඩබැසීමට සූදානම් වන්න',2.4);}
     if(this.done){this.dt2+=dt;if(this.dt2>2.2)fadeTo(Landing);}
     hudT-=dt;if(hudT<=0){hudT=.1;
-      hud(`<div class="hr"><b class="g">★ ${G.score}</b><span>${T('Hull','යානය')} <b class="${this.hull<2?'bad':'ok'}">${'◆'.repeat(this.hull)}${'◇'.repeat(3-this.hull)}</b></span></div>`+
+      hud(`<div class="hr"><b class="g">★ ${G.score}</b><span>${T('Shield','ආරක්ෂාව')} <b class="${this.shield?'ok':'bad'}">${this.shield?T('ready','සූදානම්'):T('none','නැත')}</b></span></div>`+
         `<div class="hl">${T('Distance to the Moon','සඳට දුර')} ${Math.round((1-prog)*384400).toLocaleString()} km</div>${bar(prog)}`);}
   }
 };
@@ -1684,7 +1702,7 @@ const Surface={
         this.ang+=dt*.22;const r=12,cx=fp.x+Math.sin(this.ang)*r,cz=fp.z+Math.cos(this.ang)*r;
         cam.position.lerp(new V(cx,Math.max(this.fy+3.6,moonH(cx,cz)+2),cz),1-Math.exp(-dt*2));cam.lookAt(fp.x,this.fy+2.2,fp.z);
         this.fwT-=dt;if(this.fwT<=0){this.fwT=rnd(.45,.9);this.firework(fp);}
-        if(t>9&&!this.ended){this.ended=true;G.running=false;Music.ph='end';if(G.starsMissed===0){endMode='win';showUI('end');}else{hideUI();fadeTo(Cutscene);}}
+        if(t>9&&!this.ended){this.ended=true;G.running=false;Music.ph='end';if(G.starsMissed===0){endMode='win';Music.set('victory');showUI('end');}else{hideUI();fadeTo(Cutscene);}}
       }else{const rx=Math.cos(this.yaw),rz=-Math.sin(this.yaw);cam.position.lerp(new V(fp.x+rx*6-f.x*4,this.fy+3,fp.z+rz*6-f.z*4),1-Math.exp(-dt*2));cam.lookAt(fp.x,this.fy+2,fp.z);}
       if(this.shells)for(let i=this.shells.length-1;i>=0;i--){const s=this.shells[i];s.t-=dt;s.p.addScaledVector(s.v,dt);
         sparks.emit(s.p.x,s.p.y,s.p.z,0,0,0,{life:.4,s0:.6,s1:.1,c:'#ffe7a0'});
