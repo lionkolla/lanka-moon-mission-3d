@@ -132,6 +132,7 @@ h1{
     <button class="btn" id="m-start"></button>
     <button class="btn ghost" id="m-opt"></button>
     <p class="hint" id="m-hint"></p>
+    <p class="hint" id="m-prog" style="margin-top:6px;color:var(--gold)"></p>
     <p class="hint" style="margin-top:14px;opacity:.6;font-size:12px;letter-spacing:.08em">Game by LioNKoLLA</p>
   </div>
   <div class="ui" id="opts" hidden>
@@ -1280,7 +1281,10 @@ let scene=null,fade=0,fdir=0,fnext=null;
 function fadeTo(n){if(fdir===1)return;fnext=n;fdir=1;}
 function setScene(n){scene=n;pressEdge=false;capT=0;showCount(0);hud('');n.enter();}
 let endMode='win';
-function showUI(w){$('menu').hidden=w!=='menu';$('end').hidden=w!=='end';$('opts').hidden=true;setUI();}
+const PROG_KEY='lmm-prog';
+function loadProg(){try{return Object.assign({plays:0,wins:0,best:0,stars:0},JSON.parse(localStorage.getItem(PROG_KEY))||{});}catch(e){return{plays:0,wins:0,best:0,stars:0};}}
+function recordRun(){const P=loadProg();P.plays++;if(endMode==='win')P.wins++;P.best=Math.max(P.best,G.score);P.stars=Math.max(P.stars,G.starsGot);try{localStorage.setItem(PROG_KEY,JSON.stringify(P));}catch(e){}}
+function showUI(w){$('menu').hidden=w!=='menu';$('end').hidden=w!=='end';$('opts').hidden=true;if(w==='end')recordRun();setUI();}
 function hideUI(){$('menu').hidden=true;$('end').hidden=true;}
 function startGame(){initAudio();G.score=0;G.time=0;G.land='';hideUI();fadeTo(Launch);}
 function fmtTime(s){const m=Math.floor(s/60),x=Math.floor(s%60);return m+':'+String(x).padStart(2,'0');}
@@ -1308,6 +1312,8 @@ function setUI(){
   $('o-gfx-l').textContent=T('Graphics','ග්‍රැෆික්ස්');
   $('o-gfx-h').textContent=T('Low is lighter for slower devices and turns off clouds and shadows.','අඩු මට්ටම මන්දගාමී උපාංග සඳහා සැහැල්ලුයි; වලාකුළු සහ සෙවනැලි ඉවත් කරයි.');
   $('o-back').textContent=T('Back','ආපසු');
+  const P=loadProg();
+  $('m-prog').textContent=P.plays?T(`Best score ${P.best} · Most stars ${P.stars} · Celebrations ${P.wins} · Missions ${P.plays}`,`හොඳම ලකුණු ${P.best} · වැඩිම තරු ${P.stars} · ජයග්‍රහණ ${P.wins} · ගමන් ${P.plays}`):T('No missions yet. Launch your first one!','තවම ගමනක් නැත. පළමු ගමන දියත් කරන්න!');
 }
 document.querySelectorAll('.chip[data-l]').forEach(c=>c.addEventListener('click',()=>{lang=c.dataset.l;setUI();}));
 $('m-start').addEventListener('click',startGame);
