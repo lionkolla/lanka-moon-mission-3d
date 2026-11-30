@@ -593,12 +593,9 @@ const stars=new THREE.Points(starGeo,starMat);stars.renderOrder=-1;scn.add(stars
 const earthG=new THREE.Group();
 {const e=new THREE.Mesh(new THREE.SphereGeometry(1,48,32),new THREE.MeshStandardMaterial({map:earthTex,roughness:.75,metalness:.05,fog:false}));
  const cl=new THREE.Mesh(new THREE.SphereGeometry(1.015,48,32),new THREE.MeshStandardMaterial({map:cloudTex,transparent:true,depthWrite:false,fog:false}));
- const at=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0x6fb6ff,blending:ADD,transparent:true,depthWrite:false,fog:false,opacity:.55}));at.scale.set(2.9,2.9,1);
- earthG.add(at,e,cl);earthG.userData={e,cl};}
+ earthG.add(e,cl);earthG.userData={e,cl};}
 scn.add(earthG);
 const EL_SUN=new THREE.Vector3(.3,.5,.8);
-earthG.add(new THREE.Mesh(new THREE.SphereGeometry(1.07,48,32),new THREE.ShaderMaterial({vertexShader:'varying vec3 vN;void main(){vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'varying vec3 vN;void main(){float i=pow(max(.62-dot(vN,vec3(0.,0.,1.)),0.),3.);gl_FragColor=vec4(.3,.58,1.,1.)*i*2.2;}',side:THREE.BackSide,blending:ADD,transparent:true,depthWrite:false})));
-earthG.children[0].material.opacity=.2;
 {const e=earthG.userData.e;earthG.userData.cl.visible=false;
  fetch('/_blob/a8871d159390fa135adb554e90181dd6').then(r=>r.arrayBuffer()).then(buf=>{
    const jl=new DataView(buf).getUint32(12,true),j=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,jl))),bo=20+jl+8;
