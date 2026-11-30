@@ -54,6 +54,21 @@ h1{
 .btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px rgba(244,239,227,.45)}
 .chip{background:rgba(255,255,255,.08);color:var(--ink);padding:.45em 1.1em;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
 .chip[aria-pressed="true"]{background:var(--green);box-shadow:inset 0 0 0 1.5px var(--gold)}
+.btn,.chip{transition:transform .15s ease,box-shadow .2s ease,background .2s ease}
+.btn:hover{transform:translateY(-2px) scale(1.04);box-shadow:0 0 0 2px rgba(255,190,41,.5),0 0 40px rgba(235,116,0,.7)}
+.chip:hover{background:rgba(255,255,255,.16)}
+.btn:active,.chip:active{transform:scale(.96)}
+@keyframes mIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+#menu:not([hidden])>*{animation:mIn .6s cubic-bezier(.2,.7,.2,1) both}
+#menu:not([hidden])>*:nth-child(2){animation-delay:.07s}
+#menu:not([hidden])>*:nth-child(3){animation-delay:.14s}
+#menu:not([hidden])>*:nth-child(4){animation-delay:.21s}
+#menu:not([hidden])>*:nth-child(5){animation-delay:.28s}
+#menu:not([hidden])>*:nth-child(6){animation-delay:.35s}
+#menu:not([hidden])>*:nth-child(7){animation-delay:.42s}
+#menu:not([hidden])>*:nth-child(8){animation-delay:.49s}
+#menu:not([hidden])>*:nth-child(9){animation-delay:.56s}
+@media (prefers-reduced-motion:reduce){#menu:not([hidden])>*{animation:none}.btn,.chip{transition:none}}
 .btn:focus-visible,.chip:focus-visible,.pb:focus-visible,.aud:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .ui.dark{background:rgba(3,4,10,.88)}
 .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:4}
@@ -1286,6 +1301,10 @@ function setUI(){
 }
 document.querySelectorAll('.chip[data-l]').forEach(c=>c.addEventListener('click',()=>{lang=c.dataset.l;setUI();}));
 $('m-start').addEventListener('click',startGame);
+document.querySelectorAll('#menu .btn,#menu .chip').forEach(b=>{
+  b.addEventListener('mouseenter',()=>{if(sx()){const t=ac.currentTime;voice({out:SO,f:1000,t,d:.025,type:'square',vol:.035,lp:2600,r:.04});}});
+  b.addEventListener('click',()=>S.click());
+});
 $('e-again').addEventListener('click',startGame);
 $('e-cont').addEventListener('click',()=>{hideUI();fadeTo(Cutscene);});
 $('m-test').addEventListener('click',()=>{initAudio();Surface.enter.call(Surface);hideUI();fadeTo(Cutscene);});
